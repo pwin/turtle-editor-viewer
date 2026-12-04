@@ -1,6 +1,6 @@
 {
   "name": "turtle-editor-viewer",
-  "version": "2.5.2",
+  "version": "2.6.0",
   "type": "module",
   "description": "A modern React + TypeScript RDF/Turtle editor and visualizer",
   "scripts": {
@@ -20,17 +20,10 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
-    "@rdfjs/parser-jsonld": "^2.1.3",
-    "@rdfjs/serializer-jsonld-ext": "^4.0.2",
-    "buffer": "^6.0.3",
     "file-saver": "^2.0.5",
     "monaco-editor": "^0.57.0",
-    "n3": "^2.2.5",
-    "process": "^0.11.10",
-    "rdfxml-streaming-parser": "^3.3.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "readable-stream": "^4.7.0",
     "semops-wasm": "^0.34.0",
     "split.js": "^1.6.5"
   },
@@ -38,7 +31,6 @@
     "@eslint/js": "^9.39.5",
     "@rdfjs/types": "^2.0.1",
     "@types/file-saver": "^2.0.7",
-    "@types/n3": "^1.26.1",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^5.2.0",

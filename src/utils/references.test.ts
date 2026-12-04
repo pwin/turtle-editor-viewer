@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { Parser } from 'n3'
 import type { RDFQuad } from '@/types'
+import { turtle } from '@/test-support/rdf'
 import { referencingSubjects, subjectKey, toggleSubject } from './references'
 
 const PREFIXES = { ex: 'http://ex/', bt: 'https://example.org/bookshop-trail/' }
 
-const parse = (turtle: string): RDFQuad[] =>
-  new Parser({ baseIRI: 'http://example.org/', blankNodePrefix: '' }).parse(
-    `@prefix ex: <http://ex/> .\n@prefix bt: <https://example.org/bookshop-trail/> .\n${turtle}`,
-  ) as unknown as RDFQuad[]
+const parse = (text: string): RDFQuad[] =>
+  turtle(
+    `@prefix ex: <http://ex/> .\n@prefix bt: <https://example.org/bookshop-trail/> .\n${text}`,
+    'http://example.org/',
+  )
 
 describe('referencingSubjects', () => {
   const DATA = parse(`

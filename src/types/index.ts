@@ -1,22 +1,38 @@
 // RDF Types
 //
-// These alias the RDF/JS community types rather than redeclaring a subset.
-// The hand-rolled versions they replace predated RDF 1.2 and silently excluded
-// two term kinds the parser already produces: triple terms (termType 'Quad',
-// valid only as an object) and literals with an initial text direction. The
-// parser hands n3 term objects straight through, so this is what the values
-// really are at runtime.
+// These are the RDF/JS community types rather than a redeclared subset. The
+// hand-rolled versions they replaced predated RDF 1.2 and silently excluded two
+// term kinds the parser produces: triple terms (termType 'Quad', valid only as
+// an object) and literals with an initial text direction.
+//
+// Without `equals`, though. The parser is SemOps System's, which hands terms
+// over as plain data -- every field RDF/JS gives a term, and no methods -- so
+// that is what the values really are at runtime, and the types say so rather
+// than promise a method that is not there. An RDF/JS term with `equals` still
+// fits, so a library's terms can be passed in.
 import type * as RDF from '@rdfjs/types'
 
-export type NamedNode = RDF.NamedNode
-export type BlankNode = RDF.BlankNode
-export type Literal = RDF.Literal
+/** An RDF/JS term as data: its fields, all the way down, and not `equals`. */
+type Data<T> = T extends RDF.BaseQuad
+  ? Omit<T, 'equals' | 'subject' | 'predicate' | 'object' | 'graph'> & {
+      subject: Data<RDF.Quad_Subject>
+      predicate: Data<RDF.Quad_Predicate>
+      object: Data<RDF.Quad_Object>
+      graph: Data<RDF.Quad_Graph>
+    }
+  : T extends RDF.Literal
+    ? Omit<T, 'equals' | 'datatype'> & { datatype: Data<RDF.NamedNode> }
+    : Omit<T, 'equals'>
+
+export type NamedNode = Data<RDF.NamedNode>
+export type BlankNode = Data<RDF.BlankNode>
+export type Literal = Data<RDF.Literal>
 /** RDF 1.2 triple term. Only ever appears in the object position. */
-export type TripleTerm = RDF.Quad
+export type TripleTerm = Data<RDF.Quad>
 
-export type RDFTerm = RDF.Term
+export type RDFTerm = Data<RDF.Term>
 
-export type RDFQuad = RDF.Quad
+export type RDFQuad = Data<RDF.Quad>
 
 export interface RDFNode {
   termType: 'NamedNode' | 'BlankNode' | 'Literal'

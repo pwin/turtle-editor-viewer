@@ -1,16 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { COURSE, courseHas } from '@/test-support/sparql-course'
 import { RDFParser } from './rdf-parser'
-import { useSemopsWasmSource } from './semops-engine'
 import { fillMessageTemplate, validateWithShapes } from './shacl-validator'
 
-// Outside a browser there is no asset URL to fetch; read the binary from the package.
-beforeAll(() => {
-  useSemopsWasmSource(() => readFile(join(process.cwd(), 'node_modules/semops-wasm/semops_wasm_bg.wasm')))
-})
+// The engine's binary is read from disk for every suite (test-support/semops-wasm).
 
 const parse = async (text: string) => {
   const result = await new RDFParser().parseRDF(text, 'turtle')

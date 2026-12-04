@@ -42,7 +42,7 @@ describe('RDFParser blank node subjects', () => {
   it('gives the same ids when the same text is parsed again', async () => {
     // Two parses, as happens when the SPARQL panel pre-selects a result's
     // subjects and EditorPane then parses the new tab: the selection must
-    // still match. n3's default b<N>_ prefix differs per parser instance.
+    // still match. The engine names an anonymous node afresh on every parse.
     const first = await new RDFParser().parseRDF(RESULT, 'turtle')
     const second = await new RDFParser().parseRDF(RESULT, 'turtle')
     expect(second.subjects).toEqual(first.subjects)
@@ -73,5 +73,47 @@ describe('RDFParser blank node subjects', () => {
     expect(second.subjects).toEqual(first.subjects)
     const nested = first.quads.find(q => q.object.termType === 'BlankNode')!
     expect(nested.object.value).toBe('anon-2')
+  })
+
+  it('numbers every anonymous node, whatever name the engine drew for it', async () => {
+    // The engine names an anonymous node with a random number in hex, shorter
+    // than 32 digits one time in sixteen. Two hundred of them make a short one
+    // all but certain, and each must still be numbered rather than passed through.
+    const doc = Array.from({ length: 200 }, (_, i) => `[] <http://p> ${i} .`).join('\n')
+    const { subjects, error } = await new RDFParser().parseRDF(doc, 'turtle')
+    expect(error).toBeUndefined()
+    expect(subjects).toEqual(Array.from({ length: 200 }, (_, i) => `anon-${i}`))
+  })
+
+  it('keeps the TriG and N-Quads the Turtle pane accepted before', async () => {
+    const trig = await new RDFParser().parseRDF('<http://g> { <http://a> <http://p> <http://b> }', 'turtle')
+    expect(trig.error).toBeUndefined()
+    expect(trig.quads[0].graph).toEqual({ termType: 'NamedNode', value: 'http://g' })
+    const nquads = await new RDFParser().parseRDF('<http://a> <http://p> <http://b> <http://g> .', 'turtle')
+    expect(nquads.error).toBeUndefined()
+    expect(nquads.quads[0].graph.value).toBe('http://g')
+  })
+
+  it('reports a syntax error with its position, and keeps what parsed', async () => {
+    const result = await new RDFParser().parseRDF('<http://a> <http://p> <http://b> .\n<http://c> <http://p> .', 'turtle')
+    expect(result.error).toMatch(/^Parse error: /)
+    expect(result.errors?.[0].line).toBe(1)
+    expect(result.quads).toHaveLength(1)
+  })
+
+  it('reads the prefixes an RDF/XML or JSON-LD document declares', async () => {
+    const xml = `<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:ex="http://ex/">
+  <rdf:Description rdf:about="http://ex/a"><ex:p>v</ex:p></rdf:Description>
+</rdf:RDF>`
+    const fromXml = await new RDFParser().parseRDF(xml, 'xml')
+    expect(fromXml.prefixes.ex).toBe('http://ex/')
+    expect(fromXml.subjects).toEqual(['ex:a'])
+
+    const jsonld = '{"@context": {"ex": "http://ex/", "name": "http://ex/name"}, "@id": "ex:a", "name": "x"}'
+    const fromJson = await new RDFParser().parseRDF(jsonld, 'javascript')
+    // A namespace is a prefix; a term's own IRI is not.
+    expect(fromJson.prefixes).toEqual({ ex: 'http://ex/' })
+    expect(fromJson.subjects).toEqual(['ex:a'])
   })
 })

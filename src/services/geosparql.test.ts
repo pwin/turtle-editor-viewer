@@ -14,7 +14,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { Writer } from 'n3'
+import type { RDFQuad } from '@/types'
 import { COURSE, courseHas } from '@/test-support/sparql-course'
 import { RDFParser } from './rdf-parser'
 
@@ -30,7 +30,7 @@ PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
 type Term = { value: string }
 type Row = Record<string, Term>
 interface Store {
-  load(text: string, format: string, base?: string): number
+  addAll(quads: RDFQuad[]): number
   query(query: string, base?: string): unknown
   free(): void
 }
@@ -85,16 +85,10 @@ describe.skipIf(!available)('GeoSPARQL: chapter 10 of the SPARQL course', () => 
   beforeAll(async () => {
     const parsed = await new RDFParser().parseRDF(readFileSync(join(COURSE, DATA), 'utf8'), 'turtle')
     expect(parsed.error).toBeUndefined()
-    const writer = new Writer({ format: 'N-Quads' })
-    for (const q of parsed.quads) writer.addQuad(q as never)
-    let text = ''
-    writer.end((err: Error | null, result: string) => {
-      if (err) throw err
-      text = result
-    })
+    // As useSparqlEngine loads the document: the parsed quads, in one crossing.
     const holos = await import('semops-wasm-node')
     store = new holos.Store() as unknown as Store
-    store.load(text, 'nquads', undefined)
+    store.addAll(parsed.quads)
   }, 30_000)
 
   afterAll(() => store?.free())

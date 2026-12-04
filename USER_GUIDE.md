@@ -122,6 +122,7 @@ The engine (HOLOS, from [SemOps System](https://github.com/pwin/SemopsSystem)) s
 - `ASK`: yes or no.
 - `CONSTRUCT` and `DESCRIBE`: a graph, which can go straight into a new tab.
 - RDF 1.2 in queries: annotation blocks `{| |}` in patterns, triple terms `<<( )>>`, and `rdf:reifies`, all match what's in your data. Literals with a text direction (`"مرحبا"@ar--rtl`) keep it.
+- GeoSPARQL 1.1: 73 of its 74 `geof:` functions (distances, areas and lengths, the topological relations, buffers and hulls, the spatial aggregates such as `geof:aggUnion`), the topology properties such as `?a geo:sfWithin ?b`, and geometries written as WKT, GeoJSON, GML or KML. WKT in CRS84, EPSG:4326, the British National Grid (EPSG:27700), Web Mercator and the UTM zones is converted before it's compared.
 
 ### Reading the results
 `SELECT` answers appear as a table. Language-tagged text shows its tag (`hello@en`, or `مرحبا@ar--rtl` when it has a direction) and a triple term is written out as `<<( s p o )>>`.
@@ -168,6 +169,8 @@ Three things to know:
 - **`HAVING` can't see your `AS` names.** In `SELECT ?shop (COUNT(?x) AS ?n) … HAVING (?n > 1)`, `?n` isn't bound yet when `HAVING` runs, so nothing comes back. Repeat the aggregate instead: `HAVING (COUNT(?x) > 1)`. That's how SPARQL is specified, not a quirk of this engine.
 - **A `CONSTRUCT` template holds triples only.** Sub-selects, `OPTIONAL`, `FILTER` and other `{ }` blocks belong in the `WHERE` part. Put one in the template and the parser will complain that it expected `}` and found `{`.
 - **You're querying the active tab.** If a query that worked a minute ago suddenly returns nothing, check which tab is in front.
+- **A GeoSPARQL measurement needs its unit.** `geof:length`, `geof:area`, `geof:perimeter`, `geof:distance` and `geof:buffer` take a unit as their last argument, such as `<http://www.opengis.net/def/uom/OGC/1.0/metre>` (`square_metre` for an area). Leave it out, or name a unit the engine doesn't know, and that column comes back empty, with no error: a function error in a `BIND` leaves the variable unbound. For metres without spelling the unit, use `geof:metricLength`, `geof:metricArea` and the other `metric` functions.
+- **A topology property can repeat rows.** `?a geo:sfWithin ?b` matches through every geometry each side has (default or not, and each serialisation), so a feature with two geometries can appear more than once. Use `SELECT DISTINCT` when you're counting.
 
 ## 5. Validating with SHACL
 
@@ -215,30 +218,32 @@ A link can carry the setting: `?dot=<data>&shapes=<shapes>&inference=rules`.
 
 ## 6. RDF 1.2 and SPARQL 1.2
 
-The parser (n3.js 2.2) and the query engine (HOLOS, in SemOps System 0.31) both speak the 1.2 versions of the standards, and the app has been checked against each feature below. Here's what you can rely on, and what to watch for.
+The parser, the query engine, the reasoner and the SHACL engine are all SemOps System 0.34, and all speak the 1.2 versions of the standards. The app has been checked against each feature below. Here's what you can rely on, and what to watch for.
 
 ### What works
 - **Turtle 1.2 input**: the `VERSION "1.2"` line; triple terms `<<( s p o )>>`, nested ones included; annotations `{| … |}`; reifiers, whether written `~ :r`, `<< s p o >>` or `<< s p o ~ :r >>`; literals with a text direction such as `"مرحبا"@ar--rtl`; and `rdf:JSON` literals.
+- **RDF/XML 1.2 input**: a triple term written as `rdf:parseType="Triple"`, and an `its:dir` direction.
 - **JSON-LD input**: `@direction` on a value is read and kept.
+- **To JSON-LD** writes a literal's text direction as `@direction`.
 - **SPARQL 1.2**: all of the above in `WHERE` patterns and in `CONSTRUCT` templates; the `VERSION` line; `TRIPLE`, `SUBJECT`, `PREDICATE`, `OBJECT` and `isTRIPLE`; `LANGDIR`, `hasLANG`, `hasLANGDIR` and `STRLANGDIR`.
 - **Results**: the table shows triple terms as `<<( s p o )>>` and directions as `@ar--rtl`; the JSON export uses the SPARQL 1.2 results format (`"type": "triple"`, `"its:dir"`).
 - **Turtle output**, whether from a query, **To Turtle** or **Save File**: triple terms and directions come out as they went in.
 - **Diagram**: triple terms as dark-green nodes, reifier blank nodes, and the optional dashed links.
-- **Reasoner**: runs over 1.2 data. A triple term is treated as a single value to reason *about*, not something to reason *inside*, and **Show Facts** prints triple terms and directions properly.
+- **Reasoner**: runs over 1.2 data. A triple term is treated as a single value to reason *about*, not something to reason *inside*, and **Show Facts** prints triple terms and directions properly. An inferred triple that copies a literal with a direction (say, through `rdfs:subPropertyOf`) keeps the direction.
 - **SHACL validation** reads 1.2 data, triple terms and all, and shapes can target and constrain it.
 
 ### What doesn't, yet
-- **RDF/XML input** predates 1.2: a triple term written as `rdf:parseType="Triple"` is dropped without a word, and an `its:dir` direction is ignored (the language tag survives).
-- **To JSON-LD** has no way to write a triple term, so it fails if your data has any. A literal's text direction is dropped too, as JSON-LD `@direction` isn't written out.
+- **To JSON-LD** has no way to write a triple term, so it fails if your data has any.
 - **The diagram shows a literal's text only**: no language tag, direction or datatype, so `"مرحبا"@ar--rtl` looks like any other string. That's true of ordinary `@en` tags as well.
-- **Inferred triples** that copy a literal with a direction (say, through `rdfs:subPropertyOf`) come back from the reasoner without the direction.
 - **CSV export** is plain values: a triple term becomes the text `<<( s p o )>>`, and language tags and directions are left off.
 - **SPARQL Update** (`INSERT`, `DELETE`, whether 1.1 or 1.2) isn't run. The panel only asks questions; change data in the editor.
 
 ## 7. Advanced Features
 
-### Reasoning (Hylar)
-There's a built-in OWL 2 RL reasoner. Click **Show Facts** in the Graph toolbar and a new window lists the **explicit** triples (the ones in your data) and the **implicit** ones the reasoner worked out from them.
+### Reasoning (OWL 2 RL)
+There's a built-in OWL 2 RL reasoner, SemOps System's. Click **Show Facts** in the Graph toolbar and a new window lists the **explicit** triples (the ones in your data) and the **implicit** ones the reasoner worked out from them, RDFS included.
+
+If the data contradicts itself under OWL 2 RL (an individual in two disjoint classes, two individuals both `owl:sameAs` and `owl:differentFrom` each other, a maximum cardinality broken), the window says so at the top, with each contradiction and the rule that found it. The inferred triples are listed in full either way.
 
 ### Format conversion
 **To Turtle** and **To JSON-LD** in the Graph toolbar rewrite the active tab's data in that format, in place.
@@ -258,7 +263,7 @@ Remember to URL-encode the address you pass in.
 This tool is built so that it can be used with data you'd rather not send anywhere. Here is exactly what that means, in plain terms, so you can decide for yourself.
 
 ### Everything runs in the page
-The Turtle parser, the Graphviz renderer, the SPARQL and SHACL engines (SemOps System, one WebAssembly module) and the reasoner (Hylar) all run inside your browser tab. They're served from the same place as the page itself, never from a content-delivery network, and none of them phones home. There's no analytics, no telemetry, no crash reporting, and no "look up this prefix online" convenience. The engines have no way to make a network request at all. SemOps System's server can send performance figures to a monitoring service; that code isn't in the browser build, and the editor's tests fail if a new version ever brings it in. The one such lookup a library used to carry (prefix.cc, inside a serialiser this app never calls) has been cut out of the build altogether.
+The Graphviz renderer and SemOps System, one WebAssembly module holding the parsers, the SPARQL engine, the reasoner and the SHACL engine, all run inside your browser tab. They're served from the same place as the page itself, never from a content-delivery network, and none of them phones home. There's no analytics, no telemetry, no crash reporting, and no "look up this prefix online" convenience. The engine has no way to make a network request at all. SemOps System's server can send performance figures to a monitoring service; that code isn't in the browser build, and the editor's tests fail if a new version ever brings it in.
 
 ### The only things that leave the browser, and only when you ask
 - **A URL you load.** *Load URL* in the Graph toolbar, and `?dot=`, `?rdfa=` and `?shapes=` in the page address, fetch the address you give. The server at that address sees the request, as any web fetch does. Nothing from your editor goes with it.
@@ -266,7 +271,7 @@ The Turtle parser, the Graphviz renderer, the SPARQL and SHACL engines (SemOps S
 
 That's the whole list. In particular:
 
-- **JSON-LD contexts are not fetched.** A JSON-LD document whose `@context` is a URL would normally make the parser go and get it; here it's refused with a message asking you to paste the context into the document. That request would have been made by the document, not by you.
+- **JSON-LD contexts are not fetched.** A JSON-LD document whose `@context` is a URL would make many parsers go and get it; this one has no way to, so it's refused with a message asking you to paste the context into the document. That request would have been made by the document, not by you.
 - **Shapes can't reach out.** The SHACL engine rejects `SERVICE` inside `sh:sparql` constraints, SPARQL targets and rules outright.
 - **Nothing is stored.** No cookies, no local storage, no account. Close the tab and it's gone.
 
@@ -282,8 +287,7 @@ Data can't run code, either. Everything that comes from a file, IRIs, labels, li
 
 ### Things worth knowing
 - **A link can carry a URL.** `?dot=https://…` fetches whatever address the link names. That's the point of it, and it's also why you should treat such a link like any other link: it will load that file into your editor.
-- **The reasoner is old.** Hylar uses `eval` internally for rules with arithmetic in them. The OWL 2 RL rules it ships with have none, so that path is never taken here, and the policy above would refuse it if it were. Adding custom rules on top of Hylar would need a different reasoner.
 - **Nothing here is a substitute for your own review.** The source is public; the checks described are the ones that have been done, and the [SECURITY.md](SECURITY.md) file in the repository says how to repeat them.
 
 ---
-*Turtle Editor Viewer v2.4.0*
+*Turtle Editor Viewer v2.6.0*

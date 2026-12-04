@@ -1,7 +1,7 @@
 /**
  * The term shapes the engine actually produces, put through the encoder that receives them.
  *
- * `sparql-results.test.ts` builds terms with n3's DataFactory, which is the right way to test the
+ * `sparql-results.test.ts` builds terms by hand (`test-support/rdf`), which is the right way to test the
  * encoder's own logic and cannot catch the engine and the encoder disagreeing about what a term
  * looks like. That disagreement is exactly what broke the results pane on the course's q64: the
  * engine reported a triple term as `termType: 'Quad'` with no subject, predicate or object, the

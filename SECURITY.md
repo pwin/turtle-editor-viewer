@@ -24,11 +24,11 @@ Outbound requests happen only when the user asks for them:
 
 Implicit requests that libraries would otherwise make have been removed:
 
-- **The engine has no network client and no telemetry.** SPARQL and SHACL run in `semops-wasm`, from [SemOps System](https://github.com/pwin/SemopsSystem) ([semops-engine.ts](src/services/semops-engine.ts)). SemOps System's server exports OpenTelemetry over OTLP/HTTP, but that code is in `holos-server`, which no WebAssembly crate depends on: 0.31.0's wasm dependency tree has no HTTP client, async runtime or telemetry crate. The module can do only what its imports let it: the clock, `crypto.getRandomValues`, `console.error` for a panic, and object, array and error constructors. [semops-engine.containment.test.ts](src/services/semops-engine.containment.test.ts) checks that on every upgrade. It fails if the module asks for an import outside that reviewed set or loads a module other than its own glue, if the glue names any network or DOM API, or if the binary carries the server's telemetry or HTTP crates. It also drives the engine every way a query or shapes graph could reach out (`SERVICE`, federated `SERVICE`, `LOAD <https://…>`, `SERVICE` in a shape's constraint, target or rule) with `fetch` trapped, and fails if anything is fetched.
+- **The engine has no network client and no telemetry.** All RDF handling (parsing and writing every syntax, SPARQL, OWL 2 RL reasoning and SHACL) runs in `semops-wasm`, from [SemOps System](https://github.com/pwin/SemopsSystem) ([semops-engine.ts](src/services/semops-engine.ts)); the app carries no other RDF library. SemOps System's server exports OpenTelemetry over OTLP/HTTP, but that code is in `holos-server`, which no WebAssembly crate depends on: 0.31.0's wasm dependency tree had no HTTP client, async runtime or telemetry crate, and 0.34.0's binary carries none of the server's HTTP or telemetry crates (checked below). The module can do only what its imports let it: the clock, `crypto.getRandomValues`, `console.error` for a panic, object, array and error constructors, and, since 0.34.0, reading the JavaScript values the page passes it (iterating them, reading their properties, testing their types), which its graph API needs to take rdf-js terms. Each of those was read in 0.34.0's glue before the upgrade. [semops-engine.containment.test.ts](src/services/semops-engine.containment.test.ts) checks that on every upgrade. It fails if the module asks for an import outside that reviewed set or loads a module other than its own glue, if the glue names any network or DOM API, or if the binary carries the server's telemetry or HTTP crates. It also drives the engine every way a query or shapes graph could reach out (`SERVICE`, federated `SERVICE`, `LOAD <https://…>`, `SERVICE` in a shape's constraint, target or rule) with `fetch` trapped, and fails if anything is fetched.
 - **`SERVICE` is fetched by the page, not the engine.** The engine reports the `(endpoint, query)` pairs a federated query needs; [federation.ts](src/services/federation.ts) calls only `https` endpoints on its allow-list (DBpedia, Wikidata) and refuses the rest. A plain query's `SERVICE`, and a `LOAD` of a remote document, are refused by the engine itself.
 
-- **prefix.cc lookups** (`@jeswr/prefixcc`, a dependency of Comunica's SHACL-Compact serialiser, which this app never invokes) are replaced at build time by a stub that rejects ([vite.config.ts](vite.config.ts), [src/stubs/prefixcc.ts](src/stubs/prefixcc.ts)). The fetch code is not in the bundle.
-- **Remote JSON-LD contexts** are refused by a `documentLoader` that rejects ([src/services/rdf-parser.ts](src/services/rdf-parser.ts)); a document referencing one gets an error asking for the context inline.
+- **prefix.cc lookups**: no dependency that makes them remains. The one that did came in with a library since removed, and the build-time stub that stood in for it went with it.
+- **Remote JSON-LD contexts** cannot be fetched: the parser is the engine's, which has no HTTP client, so a remote `@context` is refused, and [src/services/rdf-parser.ts](src/services/rdf-parser.ts) turns that into an error asking for the context inline.
 - **Monaco** is self-hosted from `public/monaco/vs` ([scripts/setup-monaco.mjs](scripts/setup-monaco.mjs)); `@monaco-editor/react`'s default CDN path is overridden in [MonacoEditorComponent.tsx](src/components/editor/MonacoEditorComponent.tsx). The CSP would refuse the CDN script anyway.
 - **The SHACL engine** rejects `SERVICE` inside `sh:sparql` constraints (engine behaviour, verified), so a shapes graph cannot cause a request. The same pre-binding check applies to a `sh:SPARQLTarget` and to the `CONSTRUCT` of a `sh:SPARQLRule` (verified), so switching the **Inference** dropdown to *rules* does not open a network path either. `SERVICE` in a query the user runs from the SPARQL panel is unaffected and remains allowed.
 - **`?inference=`** in a link is compared with the four known modes (`none`, `rdfs`, `rules`, `rules-iterated`); any other value is ignored with a console warning ([EditorPane.tsx](src/components/editor/EditorPane.tsx)). It selects an engine option and is never interpolated into a query or the page.
@@ -65,7 +65,7 @@ All rendering of data-derived text is by `textContent` or escaped interpolation:
 
 - Graphviz node ids and labels are DOT-quoted; no `URL=`/`href=` attributes are emitted, so the SVG contains no links. Node clicks are handled from the node's `<title>` (XML-escaped by Graphviz). Regression tests in [graph-generator.test.ts](src/services/graph-generator.test.ts) feed percent-encoded, quote-closing and attribute-injecting payloads through the generator.
 - The `innerHTML` templates in [GraphVisualization.tsx](src/components/graph/GraphVisualization.tsx) pass DOT text, Graphviz text output and error strings through [escapeHtml](src/utils/html.ts).
-- The reasoner's results window fills data via `textContent` only ([hylar-reasoner.ts](src/services/hylar-reasoner.ts)).
+- The reasoner's results window fills data, contradictions included, via `textContent` only ([reasoner.ts](src/services/reasoner.ts)).
 - SPARQL results and the SHACL report are React-rendered.
 
 ## Dependencies
@@ -84,14 +84,14 @@ The other twelve are the eslint and typescript-eslint chain, all through one adv
 
 Inference is bounded. SHACL-AF rules run inside the WebAssembly engine on a copy of the parsed data; the text in the tab is not changed. *rules, iterated* stops after ten rounds, and a rule set that keeps producing new terms stops with an error rather than running until memory is exhausted. A hostile shapes graph can still make a single validation slow, as a hostile SPARQL query can; neither can reach outside the page.
 
-Known limitation: `hylar-core` (the OWL 2 RL reasoner) evaluates rule comparison operators with `eval`. The shipped rule set contains no such operators and the app passes no rules of its own, so the path is unreachable, and the CSP would refuse it if reached. Do not add user-supplied rules on top of Hylar.
+OWL 2 RL reasoning runs in the same engine, into a graph of its own, and is bounded the same way: a closure larger than ten million new triples is refused and writes nothing. The JavaScript reasoner it replaced, `hylar-core`, evaluated rule comparison operators with `eval`; it is gone.
 
 ## How to verify
 
 ```sh
 npm audit                                   # dependency advisories
 npm run build
-grep -l "prefix.cc" dist/assets/*.js        # only the stub's error message should match
+grep -l "prefix.cc" dist/assets/*.js        # nothing should match
 grep -ohE "https?://[a-z0-9.-]+\.[a-z]{2,}" dist/assets/*.js | sort | uniq -c | sort -rn
                                             # hostnames in the bundle: identifiers and comments, not fetch targets
 grep -c "Content-Security-Policy" dist/index.html

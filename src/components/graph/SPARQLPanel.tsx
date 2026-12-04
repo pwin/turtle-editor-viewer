@@ -231,7 +231,7 @@ function SPARQLPanel() {
       
       console.log('0$$ SPARQL Panel: Parsing complete, quads found:', parseResult.quads.length);
 
-      // The parser already yields RDF/JS quads (n3 term objects), so they go to
+      // The parser already yields RDF/JS quads (SemOps hands terms over as data), so they go to
       // the engine untouched. An earlier version rebuilt each term here through
       // DataFactory, which silently discarded RDF 1.2 term kinds: triple terms
       // (termType 'Quad') fell into the blank-node branch and became anonymous

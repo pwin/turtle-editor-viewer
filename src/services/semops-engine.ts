@@ -4,10 +4,11 @@ import type { RDFQuad } from '@/types'
 import { fetchWasm } from './wasm-asset'
 
 /**
- * Loads both engines: `semops-wasm`, the WebAssembly build of SemOps System at
- * https://github.com/pwin/SemopsSystem. One module holds the HOLOS store and SPARQL 1.2
- * engine (`Store`) and the SHACL engine (`Validator`), sharing one copy of the RDF model,
- * parsers and SPARQL evaluator, where `holos-wasm` and `shacl-wasm` carried two.
+ * Loads the engine: `semops-wasm`, the WebAssembly build of SemOps System at
+ * https://github.com/pwin/SemopsSystem. One module holds the RDF parsers and serialisers
+ * (`parse`, `serialize`), the HOLOS store and SPARQL 1.2 engine (`Store`) and the SHACL
+ * engine (`Validator`), sharing one copy of the RDF model, parsers and SPARQL evaluator,
+ * where `holos-wasm` and `shacl-wasm` carried two.
  *
  * One module means one instantiation. The glue keeps the instance in module state, set by
  * `__wbg_set_wasm`, so the SPARQL panel and the SHACL panel must share it: a second
@@ -35,15 +36,14 @@ import { fetchWasm } from './wasm-asset'
  * readable. The SHACL engine rejects `SERVICE` inside `sh:sparql` constraints, targets and
  * rules, so a shapes file cannot cause a request either.
  *
- * # Why this engine
+ * # The only RDF code in the editor
  *
- * Measured against Comunica over the whole SPARQL_Course corpus by
- * `scripts/engine-comparison.mjs` -- 135 queries, 31,049 quads -- HOLOS answered the 121
- * queries both engines could handle in 367 ms against 17,790 ms, and answered 131 of 135
- * against 126. It also has GeoSPARQL, which Comunica does not, so chapter 10 of the course
- * runs in this editor; and its CONSTRUCT deduplicates, which Comunica's does not, so five of
- * the course's queries return the counts the course documents. See `useSparqlEngine.tsx` for
- * the full comparison.
+ * Parsing and writing every syntax (`parse`, `serialize`), querying (`Store`), OWL 2 RL
+ * reasoning (`Store.entail`) and SHACL validation (`Validator`) all run in this one module.
+ * It took the place of Comunica for SPARQL, and later of n3, rdfxml-streaming-parser, the
+ * @rdfjs JSON-LD parser and serialiser, and hylar-core, with the Node polyfills those
+ * needed. `scripts/course-corpus.mjs` runs the SPARQL course through it; see
+ * `useSparqlEngine.tsx` for what that covers.
  */
 
 /** A syntax error from `parse`, with zero-based lines and columns. */
@@ -78,7 +78,7 @@ let source: WasmSource = () => fetchWasm(wasmUrl, 'The SPARQL and SHACL engine')
 
 let engine: Promise<SemopsEngine> | undefined
 
-export function useSemopsWasmSource(fn: WasmSource): void {
+export function setSemopsWasmSource(fn: WasmSource): void {
   source = fn
   engine = undefined
 }

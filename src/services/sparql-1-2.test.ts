@@ -9,7 +9,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { Writer } from 'n3'
 import type { RDFQuad } from '@/types'
 import { COURSE, courseHas } from '@/test-support/sparql-course'
 import { RDFParser } from './rdf-parser'
@@ -21,7 +20,7 @@ const available = courseHas('data/bookshop-trail-1.2.ttl', 'queries/11-sparql-1-
 // Each test parses the 6,000-line course file, which can take well over Vitest's
 // 5 s default when the suite runs alongside the other files. Not a correctness
 // signal, so give it room. The engine itself is no longer the slow part: the whole
-// course corpus answers in under half a second (scripts/engine-comparison.mjs).
+// course corpus answers in under half a second (scripts/course-corpus.mjs).
 const TIMEOUT = 30_000
 
 const queries = available
@@ -36,23 +35,14 @@ async function parse(): Promise<RDFQuad[]> {
   return result.quads
 }
 
-// holosdb, the engine the app itself runs -- so this file tests the shipped pipeline
-// rather than a second engine that happens to be installed. It also means the file
-// loads at all: it previously imported Comunica, whose `undici@8` needs Node >= 22.19
-// and throws on import below that, so on Node 20 this entire suite was silently absent
-// rather than passing.
+// The engine the app itself runs, loaded the way useSparqlEngine loads it -- the parsed
+// quads in one crossing -- so this file tests the shipped pipeline rather than a second
+// engine that happens to be installed.
 async function rows(quads: RDFQuad[], query: string): Promise<number> {
   const holos = await import('semops-wasm-node')
   const store = new holos.Store()
   try {
-    const writer = new Writer({ format: 'N-Quads' })
-    for (const q of quads) writer.addQuad(q as never)
-    let text = ''
-    writer.end((err: Error | null, result: string) => {
-      if (err) throw err
-      text = result
-    })
-    store.load(text, 'nquads', undefined)
+    store.addAll(quads)
     const out = store.query(query, undefined) as unknown
     if (!Array.isArray(out)) throw new Error(`expected SELECT rows, got ${typeof out}`)
     return out.length

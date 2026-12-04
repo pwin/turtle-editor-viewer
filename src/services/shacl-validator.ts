@@ -1,4 +1,3 @@
-import { DataFactory, Writer } from 'n3'
 import type { Validator } from 'semops-wasm'
 import type { RDFQuad, ShaclInference, ShaclReport, ShaclResult, ShaclSeverity } from '@/types'
 import { loadSemopsEngine } from './semops-engine'
@@ -33,7 +32,7 @@ const SEVERITY: Record<string, ShaclSeverity> = {
 }
 const SEVERITY_RANK: Record<ShaclSeverity, number> = { Violation: 0, Warning: 1, Info: 2 }
 
-/** Matches the base RDFParser gives n3, so relative IRIs mean the same thing in both. */
+/** Matches RDFParser's BASE_IRI, so relative IRIs mean the same thing in both. */
 const BASE = 'http://example.org/'
 
 /** Where nested property shapes get their names. Never shown; the label map is. */
@@ -73,7 +72,7 @@ export async function validateWithShapes(
   const shapesGraph = await compileShapes(shapes)
   let report: ReturnType<typeof shapesGraph.validator.validateTurtle>
   try {
-    report = shapesGraph.validator.validateTurtle(toNTriples(data), BASE, inference)
+    report = shapesGraph.validator.validateTurtle(await toNTriples(data), BASE, inference)
   } catch (error) {
     // Same refusal as the SPARQL store: one relative IRI costs the graph.
     throw new Error(describeLoadFailure(error, data))
@@ -105,7 +104,7 @@ export async function validateWithShapes(
 
 async function compileShapes(shapes: RDFQuad[]): Promise<CompiledShapes> {
   const named = nameNestedShapes(shapes)
-  const text = toNTriples(named.quads)
+  const text = await toNTriples(named.quads)
   const cached = compiled.get(text)
   if (cached) return cached
 
@@ -275,27 +274,19 @@ function nameNestedShapes(shapes: RDFQuad[]): NamedShapes {
 
   const rename = <T extends RDFQuad['subject'] | RDFQuad['object']>(term: T): T =>
     term.termType === 'BlankNode' && skolemFor.has(term.value)
-      ? (DataFactory.namedNode(skolemFor.get(term.value) as string) as unknown as T)
+      ? ({ termType: 'NamedNode', value: skolemFor.get(term.value) as string } as T)
       : term
-  const quads = shapes.map(q => DataFactory.quad(rename(q.subject), q.predicate, rename(q.object), q.graph))
+  const quads: RDFQuad[] = shapes.map(q => ({ ...q, subject: rename(q.subject), object: rename(q.object) }))
   return { quads, labelByShape, pathByShape }
 }
 
 /**
  * N-Triples is what crosses into the engine: every term written in full, so
- * the prefixes a document happened to use play no part, and n3 writes RDF 1.2
- * triple terms and text directions in this mode too. The in-memory writer
- * completes synchronously.
+ * the prefixes a document happened to use play no part. Written by the engine
+ * itself, which writes RDF 1.2 triple terms and text directions as it reads
+ * them.
  */
-function toNTriples(quads: RDFQuad[]): string {
-  const writer = new Writer({ format: 'N-Triples' })
-  writer.addQuads(quads)
-  let out = ''
-  let failure: Error | undefined
-  writer.end((error, result) => {
-    if (error) failure = error
-    else out = result
-  })
-  if (failure) throw failure
-  return out
+async function toNTriples(quads: RDFQuad[]): Promise<string> {
+  const { serialize } = await loadSemopsEngine()
+  return serialize(quads, 'ntriples', {})
 }

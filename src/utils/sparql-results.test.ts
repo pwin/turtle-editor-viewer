@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DataFactory, Parser } from 'n3'
+import { blankNode, literal, namedNode, quad, turtle } from '@/test-support/rdf'
 import {
   formatResultTerm,
   quadsToTurtle,
@@ -7,8 +7,6 @@ import {
   resultVars,
   termToResult,
 } from './sparql-results'
-
-const { namedNode, blankNode, literal, quad } = DataFactory
 
 describe('termToResult', () => {
   it('encodes a named node as uri', () => {
@@ -42,7 +40,7 @@ describe('termToResult', () => {
   })
 
   it('carries an RDF 1.2 text direction as its:dir', () => {
-    const [q] = new Parser().parse('<http://s> <http://p> "البحر"@ar--rtl .')
+    const [q] = turtle('<http://s> <http://p> "البحر"@ar--rtl .')
     expect(termToResult(q.object)).toMatchObject({
       type: 'literal',
       value: 'البحر',
@@ -53,7 +51,7 @@ describe('termToResult', () => {
   })
 
   it('encodes a triple term as type triple with nested terms', () => {
-    const [q] = new Parser().parse(
+    const [q] = turtle(
       '<http://src> <http://disputes> <<( <http://shop> <http://founded> "1921" )>> .',
     )
     expect(termToResult(q.object)).toEqual({
@@ -137,11 +135,12 @@ describe('quadsToTurtle', () => {
   })
 
   it('keeps triple terms in RDF 1.2 syntax', async () => {
-    const quads = new Parser().parse(
+    const quads = turtle(
       '_:r <http://www.w3.org/1999/02/22-rdf-syntax-ns#reifies> <<( <http://shop> <http://founded> "1921" )>> .',
     )
     const out = await quadsToTurtle(quads, { rdf: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#' })
-    expect(out).toContain('rdf:reifies <<(<http://shop> <http://founded> "1921")>>')
+    // The writer's own spacing inside <<( )>> is its business; the RDF 1.2 syntax is the point.
+    expect(out).toMatch(/rdf:reifies <<\( ?<http:\/\/shop> <http:\/\/founded> "1921" ?\)>>/)
   })
 
   describe('prefix header', () => {
@@ -156,7 +155,7 @@ describe('quadsToTurtle', () => {
     })
 
     it('keeps a prefix used only as a datatype or inside a triple term', async () => {
-      const quads = new Parser().parse(
+      const quads = turtle(
         `_:r <${RDF}reifies> <<( <http://shop> <http://founded> "1921"^^<${XSD}gYear> )>> .`,
       )
       const out = await quadsToTurtle(quads, { rdf: RDF, xsd: XSD, ex: 'http://ex/' })
@@ -168,16 +167,17 @@ describe('quadsToTurtle', () => {
     it('does not count abbreviations the writer makes itself', async () => {
       // rdf:type is written as `a` and an xsd:integer as a bare number, so
       // neither namespace appears in the body.
-      const quads = new Parser().parse('<http://ex/a> a <http://ex/T> ; <http://ex/n> 42 .')
+      const quads = turtle('<http://ex/a> a <http://ex/T> ; <http://ex/n> 42 .')
       const out = await quadsToTurtle(quads, { rdf: RDF, xsd: XSD, ex: 'http://ex/' })
-      expect(out).toContain('ex:a a ex:T')
-      expect(out).toContain('ex:n 42')
+      // In whichever order the writer puts the two predicates.
+      expect(out).toMatch(/\ba ex:T\b/)
+      expect(out).toMatch(/\bex:n 42\b/)
       expect(out).not.toContain('@prefix rdf:')
       expect(out).not.toContain('@prefix xsd:')
     })
 
     it('is not fooled by a prefix that ends another prefix', async () => {
-      const quads = new Parser().parse('<http://ex/a> <http://www.w3.org/2000/01/rdf-schema#label> "x" .')
+      const quads = turtle('<http://ex/a> <http://www.w3.org/2000/01/rdf-schema#label> "x" .')
       const out = await quadsToTurtle(quads, {
         rdfs: 'http://www.w3.org/2000/01/rdf-schema#',
         s: 'http://other/',

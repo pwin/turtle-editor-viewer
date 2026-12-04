@@ -1,5 +1,4 @@
 import { useState, useCallback, useRef } from 'react';
-import { Parser, Writer } from 'n3';
 import type { RDFQuad } from '@/types';
 import { quadsToTurtle, resultVars, termToResult, type ResultRow } from '@/utils/sparql-results';
 import { loadSemopsEngine } from '@/services/semops-engine';
@@ -15,7 +14,8 @@ export interface SparqlResult {
 
 /** As much of holos-wasm as this hook uses beyond what federation needs. */
 interface HolosStore extends FederatableStore {
-  load(text: string, format: string, base?: string): number;
+  /** Add rdf-js quads in one crossing, returning how many were new. */
+  addAll(quads: RDFQuad[]): number;
   /** A boolean for ASK, N-Triples strings for CONSTRUCT/DESCRIBE, term rows for SELECT. */
   query(query: string, base?: string): unknown;
   /** The plan as JSON, with the statistics from running it. */
@@ -36,34 +36,22 @@ type HolosTerm = {
 type HolosRow = Record<string, HolosTerm>;
 
 /**
- * Runs a query against the open document, in holosdb.
+ * Runs a query against the open document, in HOLOS, SemOps System's SPARQL 1.2 engine.
  *
- * # Why holosdb and not Comunica
+ * # What it answers
  *
- * Measured over the whole SPARQL_Course corpus -- 135 queries, 31,049 quads -- by
- * `scripts/engine-comparison.mjs`, which is runnable and should be rerun rather than trusted:
+ * `scripts/course-corpus.mjs` runs the whole SPARQL_Course corpus through it, and should be
+ * rerun after an engine upgrade rather than trusted: on SemOps 0.34.0, 132 of the 135
+ * queries answer in about 300 ms all told, and the other three are the `SERVICE` queries,
+ * which need the fetching described below. Among what that covers:
  *
- * | | Comunica | holosdb |
- * |---|---|---|
- * | the 121 queries both answered | 17,790 ms | 367 ms |
- * | answered, of 135 | 126 | 131 |
- *
- * Speed is the least of it. The engine is also more nearly right, and each difference was
- * adjudicated against that query's own documented expected answer rather than by preferring
- * one engine:
- *
- *   * **GeoSPARQL exists.** All four of chapter 10 answer here; Comunica fails every one with
- *     "Creation of function evaluator failed". That chapter was unusable in this editor.
+ *   * **GeoSPARQL.** 73 of GeoSPARQL 1.1's 74 `geof:` functions, the topology properties and
+ *     the spatial aggregates; chapter 10 of the course runs here (`geosparql.test.ts`).
  *   * **CONSTRUCT deduplicates.** SPARQL 1.1 16.2 returns *a graph*, and a graph is a set, so
- *     duplicate instantiations collapse. Comunica emits one triple per solution: 75 where the
- *     course documents 15, 210 where it should be 136, 560 where it should be 412. Five
- *     queries, and deduplicating Comunica's output matches holosdb exactly in all five.
- *   * **SERVICE SILENT is silent.** The course already says so: "Fuseki honours it. The
- *     browser editor raises anyway."
- *   * **FROM NAMED works**, where Comunica errors on it.
+ *     duplicate instantiations of the template collapse.
+ *   * **`SERVICE SILENT` is silent**, and **`FROM NAMED` works**.
  *
- * And it is one wasm module with no transitive dependencies, where Comunica brought a tree
- * that could not load at all on Node 20 (`undici@8` requires Node >= 22.19).
+ * It replaced Comunica here, on a measurement over the same corpus kept in git history.
  *
  * # `SERVICE`, and who fetches
  *
@@ -87,12 +75,11 @@ export function useSparqlEngine() {
 
   // One store per graph, rebuilt only when the quads change.
   //
-  // The graph crosses into holosdb as text, which is the cost Comunica did not pay -- it read
-  // an n3 Store in place. Measured at 123 ms for the course corpus: nothing once, everything
-  // if it happens per keystroke in a workbench that re-runs as you type. Keyed on the array's
-  // identity, because the caller holds one array across runs and a new graph is a new array.
-  // The old store is freed first, because WASM linear memory never shrinks -- an abandoned
-  // store is heap the tab holds until it closes.
+  // The quads go in as rdf-js objects, in one crossing (`addAll`, since SemOps 0.34.0), where
+  // they used to be written out as N-Quads by n3 and parsed again on the other side. Keyed on
+  // the array's identity, because the caller holds one array across runs and a new graph is a
+  // new array. The old store is freed first, because WASM linear memory never shrinks -- an
+  // abandoned store is heap the tab holds until it closes.
   const cached = useRef<{ key: RDFQuad[]; store: HolosStore } | null>(null);
 
   const storeFor = useCallback(async (quads: RDFQuad[]): Promise<HolosStore> => {
@@ -102,26 +89,14 @@ export function useSparqlEngine() {
 
     // Loaded through services/semops-engine, which instantiates the binary by hand -- the
     // package's own entry module uses the ESM-integration proposal for Wasm, which Vite
-    // cannot build. The SHACL validator is in the same module and shares the instance.
+    // cannot build. The parser and the SHACL validator are in the same module and share it.
     const { Store } = await loadSemopsEngine();
     const store = new Store() as unknown as HolosStore;
     if (quads.length > 0) {
-      const writer = new Writer({ format: 'N-Quads' });
-      for (const q of quads) writer.addQuad(q);
-      let text = '';
-      let failure: Error | undefined;
-      // n3's Writer.end is callback-style but synchronous for an in-memory sink, so the
-      // result is available by the time it returns.
-      writer.end((err: Error | null, result: string) => {
-        if (err) failure = err;
-        else text = result;
-      });
-      if (failure) throw failure;
       try {
-        store.load(text, 'nquads', undefined);
+        store.addAll(quads);
       } catch (error) {
-        // A graph with a relative IRI is refused whole, with a parse error
-        // naming a line of N-Quads the user never saw. Say what it was.
+        // A graph with a relative IRI is refused whole. Say which IRIs, and what to do.
         store.free?.();
         throw new Error(describeLoadFailure(error, quads));
       }
@@ -154,7 +129,10 @@ export function useSparqlEngine() {
       // separator; SELECT comes back as term rows.
       if (out.length > 0 && typeof out[0] === 'string') {
         const nt = (out as string[]).map((line) => `${line} .`).join('\n');
-        const constructed = new Parser({ format: 'N-Triples' }).parse(nt) as RDFQuad[];
+        const { parse } = await loadSemopsEngine();
+        const read = parse(nt, 'ntriples');
+        if (read.errors.length > 0) throw new Error(`The result could not be read: ${read.errors[0].message}`);
+        const constructed = read.quads;
         // Serialised here rather than by the engine's own `queryRdf`, because this applies the
         // open document's prefixes, which is what a reader of the result pane expects.
         const resultObj = { rdfResult: await quadsToTurtle(constructed, prefixes) };

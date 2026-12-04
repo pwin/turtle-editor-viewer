@@ -172,7 +172,7 @@ function GraphToolbar() {
         editorLang = 'turtle'
       }
       
-      const serialized = await parser.serialize(parseResult.quads, targetFormat as any)
+      const serialized = await parser.serialize(parseResult.quads, targetFormat as any, parseResult.prefixes)
       
       // 3. Update editor
       dispatch({ type: 'SET_EDITOR_CONTENT', payload: serialized })

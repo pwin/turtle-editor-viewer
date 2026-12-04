@@ -1,14 +1,6 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { RDFParser } from './rdf-parser'
 import { performReasoning } from './reasoner'
-import { useSemopsWasmSource } from './semops-engine'
-
-// The engine is fetched as a Vite asset in the browser; here it is read from disk.
-beforeAll(() => {
-  useSemopsWasmSource(() => readFile(join(process.cwd(), 'node_modules/semops-wasm/semops_wasm_bg.wasm')))
-})
 
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'
 

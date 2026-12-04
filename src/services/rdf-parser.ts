@@ -1,12 +1,15 @@
-// import type { RDFQuad, RDFPrefix, NamedNode, BlankNode, Literal } from '@/types'
-import type { RDFQuad } from '@/types'
+import type { RDFQuad, RDFTerm } from '@/types'
 import { extractLabels } from '@/utils/label-utils'
+import { loadSemopsEngine, type SemopsParseError } from './semops-engine'
 
 export interface RDFParseResult {
   quads: RDFQuad[]
   prefixes: Record<string, string>
   subjects: string[]
+  /** The first syntax error, as a sentence, when there was any. */
   error?: string
+  /** Every syntax error, with zero-based lines and columns, as editors count them. */
+  errors?: SemopsParseError[]
   labels?: Record<string, string>
 }
 
@@ -22,206 +25,74 @@ export interface RDFParseResult {
  */
 export const BASE_IRI = 'http://example.org/'
 
+/** The editor's languages, as SemOps System names the syntaxes. */
+const SYNTAX: Record<string, string> = {
+  // TriG rather than Turtle: every Turtle document is TriG, and a pasted TriG
+  // file then keeps its named graphs, as the parser before this one allowed.
+  turtle: 'trig',
+  xml: 'rdfxml',
+  javascript: 'jsonld',
+}
+
+/**
+ * Reads RDF in the editor's languages, with SemOps System's parser.
+ *
+ * One parser for every syntax, in the same engine that queries and validates
+ * the result, where this used to take n3 for Turtle, rdfxml-streaming-parser
+ * for RDF/XML and @rdfjs/parser-jsonld for JSON-LD, with the Node stream and
+ * Buffer polyfills the last two needed.
+ *
+ * The engine has no HTTP client, so a JSON-LD document whose @context is a URL
+ * cannot make it fetch one: the context is refused, and the message says to
+ * paste it into the document.
+ */
 export class RDFParser {
   private prefixes: Record<string, string> = {}
-  private quads: RDFQuad[] = []
 
   /**
    * Parse RDF content and detect format automatically
    */
   async parseRDF(content: string, language?: string, sortSubjects: boolean = false): Promise<RDFParseResult> {
     try {
-      this.reset()
-      
-      const detectedFormat = language || this.detectFormat(content.trim())
-      
-      switch (detectedFormat) {
-        case 'turtle':
-          return await this.parseTurtle(content, sortSubjects)
-        case 'xml':
-          return await this.parseRDFXML(content)
-        case 'javascript':
-          return await this.parseJSONLD(content)
-        case 'dot':
-          return this.parseDOT()
-        default:
-          return await this.parseTurtle(content, sortSubjects) // Default fallback
-      }
+      this.prefixes = {}
+      const detected = language || this.detectFormat(content.trim())
+      if (detected === 'dot') return this.parseDOT()
+      return await this.parse(content, SYNTAX[detected] ?? 'trig', sortSubjects)
     } catch (error) {
       return {
         quads: [],
         prefixes: {},
         subjects: [],
-        error: `Parse error: ${error}`
+        error: `Parse error: ${error instanceof Error ? error.message : String(error)}`,
       }
     }
   }
 
-  /**
-   * Parse Turtle format
-   */
-  private async parseTurtle(content: string, sortSubjects: boolean = false): Promise<RDFParseResult> {
-    try {
-      // This is a simplified parser - in a real implementation you'd use n3.js
-      // Dynamic import for N3.js when available
-      const { DataFactory, Parser, Store } = await import('n3')
-
-      // Blank node ids must come out the same each time the same text is
-      // parsed. The app parses the document again on every edit and tab
-      // switch, and a blank node picked as a diagram subject would otherwise
-      // stop matching the re-parsed quads and vanish. n3 breaks this in two
-      // ways, both from counters shared across the whole page:
-      //  - labelled nodes are renamed b<N>_<label>, N per Parser instance;
-      //    blankNodePrefix '' keeps the document label (_:g_00 -> g_00), which
-      //    is what RDF 1.2 reifiers and CONSTRUCT results carry;
-      //  - anonymous nodes ([] and [ ... ]) are named n3-<N> by the default
-      //    DataFactory; this factory numbers them per parse, in document order.
-      let anonymous = 0
-      const factory = {
-        ...DataFactory,
-        blankNode: (name?: string) => DataFactory.blankNode(name || `anon-${anonymous++}`),
-      }
-      const parser = new Parser({ baseIRI: BASE_IRI, blankNodePrefix: '', factory })
-      const store = new Store()
-      
-      return new Promise((resolve, reject) => {
-        parser.parse(content, (error, quad, prefixes) => {
-          if (error) {
-            reject(error)
-            return
-          }
-          
-          if (quad) {
-            store.addQuad(quad)
-            this.quads.push(this.convertQuad(quad))
-          }
-          
-          if (prefixes) {
-            Object.assign(this.prefixes, prefixes)
-          }
-          
-          // When parsing is complete (quad is null)
-          if (!quad) {
-            const subjects = this.extractSubjects(this.quads, sortSubjects)
-            resolve({
-              quads: this.quads,
-              prefixes: this.prefixes,
-              subjects,
-              labels: extractLabels(this.quads, this.subjectKey)
-            })
-          }
-        })
-      })
-    } catch (error) {
-      // Fallback to basic parsing if N3.js is not available
-      return this.parseBasicTurtle(content)
+  private async parse(content: string, syntax: string, sortSubjects: boolean): Promise<RDFParseResult> {
+    const { parse } = await loadSemopsEngine()
+    let result = parse(content, syntax, BASE_IRI)
+    if (syntax === 'trig' && result.errors.length > 0) {
+      // N-Quads is the one syntax the Turtle pane accepted that TriG is not a
+      // superset of: a fourth term on the line. Taken only when it reads cleanly.
+      const quads = parse(content, 'nquads', BASE_IRI)
+      if (quads.errors.length === 0) result = quads
     }
-  }
 
-  /**
-   * Parse RDF/XML format
-   */
-  private async parseRDFXML(content: string): Promise<RDFParseResult> {
-    try {
-      // Dynamic import for streaming parser
-      const rdfXmlModule = await import('rdfxml-streaming-parser')
-      const RdfXmlParser = rdfXmlModule.RdfXmlParser || rdfXmlModule.default
-      const { Readable } = await import('readable-stream')
-      
-      const parser = new RdfXmlParser()
-      const input = new Readable()
-      input.push(content)
-      input.push(null)
-      
-      const output = parser.import(input)
-      
-      return new Promise((resolve, reject) => {
-        output.on('data', (quad: any) => {
-          this.quads.push(this.convertQuad(quad))
-        })
-        
-        output.on('prefix', (prefix: string, namespace: any) => {
-          this.prefixes[prefix] = namespace.value
-        })
-        
-        output.on('end', () => {
-          const subjects = this.extractSubjects(this.quads)
-          resolve({
-            quads: this.quads,
-            prefixes: this.prefixes,
-            subjects,
-            labels: extractLabels(this.quads, this.subjectKey)
-          })
-        })
-        
-        output.on('error', (error: any) => {
-          reject(error)
-        })
-      })
-    } catch (error) {
-      throw new Error(`RDF/XML parse error: ${error}`)
+    const quads = stableBlankNodes(result.quads, content)
+    this.prefixes = Object.keys(result.prefixes).length > 0 ? result.prefixes : declaredPrefixes(content, syntax)
+    const parsed: RDFParseResult = {
+      quads,
+      prefixes: this.prefixes,
+      subjects: this.extractSubjects(quads, sortSubjects),
+      labels: extractLabels(quads, this.subjectKey),
     }
-  }
-
-  /**
-   * Parse JSON-LD format
-   */
-  private async parseJSONLD(content: string): Promise<RDFParseResult> {
-    try {
-      const JsonLdParser = (await import('@rdfjs/parser-jsonld')).default
-      const { Readable } = await import('readable-stream')
-
-      // No network: a document whose @context is a URL would otherwise have
-      // the parser fetch it, a request the document chose rather than the
-      // user. Contexts have to be written into the document.
-      const parser = new JsonLdParser({
-        // Resolved against the same base as Turtle. Left to itself this parser
-        // resolves against a placeholder scheme and then strips it again, so a
-        // relative @id survives into the quads as a term with no scheme -- which
-        // n3 writes out happily and the engines then refuse, failing a query over
-        // the whole document rather than the one statement.
-        baseIRI: BASE_IRI,
-        documentLoader: {
-          load: (url: string) =>
-            Promise.reject(
-              new Error(
-                `The remote JSON-LD context ${url} was not fetched: this app makes no network requests of its own. Paste the context into the document instead.`,
-              ),
-            ),
-        },
-      })
-      const input = new Readable()
-      input.push(content)
-      input.push(null)
-      
-      const output = parser.import(input)
-      
-      return new Promise((resolve, reject) => {
-        output.on('data', (quad: any) => {
-          this.quads.push(this.convertQuad(quad))
-        })
-        
-        output.on('prefix', (prefix: string, namespace: any) => {
-          this.prefixes[prefix] = namespace.value
-        })
-        
-        output.on('end', () => {
-          const subjects = this.extractSubjects(this.quads)
-          resolve({
-            quads: this.quads,
-            prefixes: this.prefixes,
-            subjects,
-            labels: extractLabels(this.quads, this.subjectKey)
-          })
-        })
-        
-        output.on('error', (error: any) => {
-          reject(error)
-        })
-      })
-    } catch (error) {
-      throw new Error(`JSON-LD parse error: ${error}`)
+    if (result.errors.length > 0) {
+      // Every caller treats a document with an error as one not to act on, so
+      // the error is reported whole; the quads that did parse come with it.
+      parsed.error = describeErrors(result.errors, content, syntax)
+      parsed.errors = result.errors
     }
+    return parsed
   }
 
   /**
@@ -254,97 +125,22 @@ export class RDFParser {
   }
 
   /**
-   * Basic Turtle parsing fallback
+   * Serialize RDF quads to string, with `prefixes` where the format has them.
    */
-  private parseBasicTurtle(content: string): RDFParseResult {
-    const lines = content.split('\n')
-    const subjects = new Set<string>()
-    
-    // Extract prefixes
-    lines.forEach(line => {
-      const prefixMatch = line.match(/@prefix\s+([^:]+):\s*<([^>]+)>/)
-      if (prefixMatch) {
-        this.prefixes[prefixMatch[1]] = prefixMatch[2]
-      }
-      
-      // Basic subject extraction
-      const subjectMatch = line.match(/^<([^>]+)>|^([a-zA-Z_][a-zA-Z0-9_]*:[a-zA-Z_][a-zA-Z0-9_]*)/)
-      if (subjectMatch) {
-        subjects.add(subjectMatch[1] || subjectMatch[2])
-      }
-    })
-
-    return {
-      quads: this.quads,
-      prefixes: this.prefixes,
-      subjects: Array.from(subjects)
-    }
-  }
-
-  /**
-   * Accept a parser quad as-is. Every parser this class uses emits RDF/JS
-   * quads already, and copying the four fields into a fresh object would only
-   * strip the `equals` method and hide RDF 1.2 term kinds from the type.
-   */
-  private convertQuad(quad: RDFQuad): RDFQuad {
-    return quad
-  }
-
-  /**
-   * Serialize RDF quads to string
-   */
-  async serialize(quads: RDFQuad[], format: 'turtle' | 'jsonld' | 'xml' | 'javascript'): Promise<string> {
+  async serialize(
+    quads: RDFQuad[],
+    format: 'turtle' | 'jsonld' | 'xml' | 'javascript',
+    prefixes: Record<string, string> = {},
+  ): Promise<string> {
     try {
-      // Convert internal RDFQuad to standard RDFJS Quad if needed
-      // But our RDFQuad is compatible with RDFJS
-      
-      // Create a dataset/store from quads to pass to serializers that expect dataset
-      // or stream.
-      const { Readable } = await import('readable-stream')
-      const input = new Readable({ objectMode: true })
-      quads.forEach(q => input.push(q))
-      input.push(null)
-
-      if (format === 'turtle') {
-        const { Writer } = await import('n3')
-        const writer = new Writer({ format: 'Turtle' })
-        return new Promise((resolve, reject) => {
-          writer.addQuads(quads as any)
-          writer.end((error, result) => {
-            if (error) reject(error)
-            else resolve(result)
-          })
-        })
-      } else if (format === 'jsonld' || format === 'javascript') {
-        const SerializerJsonld = (await import('@rdfjs/serializer-jsonld-ext')).default
-        const serializer = new SerializerJsonld()
-        const output = serializer.import(input)
-        
-        let result = ''
-        output.on('data', (chunk: any) => {
-          if (typeof chunk === 'string') {
-            result += chunk
-          } else if (typeof chunk === 'object') {
-            // If it's a Buffer, toString is correct. If it's a plain object, stringify.
-            if (chunk.constructor && chunk.constructor.name === 'Buffer') {
-              result += chunk.toString()
-            } else {
-              result += JSON.stringify(chunk, null, 2)
-            }
-          } else {
-            result += String(chunk)
-          }
-        })
-        
-        return new Promise((resolve, reject) => {
-          output.on('end', () => resolve(result))
-          output.on('error', (err: any) => reject(err))
-        })
-      } else {
-        throw new Error(`Serialization format ${format} not supported yet`)
+      const { serialize } = await loadSemopsEngine()
+      if (format === 'jsonld' || format === 'javascript') {
+        // The engine writes JSON-LD on one line; the editor shows it indented.
+        return JSON.stringify(JSON.parse(serialize(quads, 'jsonld', prefixes)), null, 2)
       }
+      return serialize(quads, format === 'xml' ? 'rdfxml' : 'turtle', prefixes)
     } catch (error) {
-      throw new Error(`Serialization error: ${error}`)
+      throw new Error(`Serialization error: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
 
@@ -370,7 +166,7 @@ export class RDFParser {
     })
 
     const subjects = new Set<string>()
-    
+
     quads.forEach(quad => {
       const subject = quad.subject
       // Include NamedNodes
@@ -384,23 +180,15 @@ export class RDFParser {
         }
       }
     })
-    
+
     const subjectList = Array.from(subjects)
-    
+
     if (sort) {
         return subjectList.sort()
     }
-    
+
     // Maintain order of appearance (roughly, since Set iteration is insertion order)
     return subjectList
-  }
-
-  /**
-   * Reset parser state
-   */
-  private reset(): void {
-    this.prefixes = {}
-    this.quads = []
   }
 
   /**
@@ -427,5 +215,135 @@ export class RDFParser {
     const [prefix, localName] = prefixed.split(':')
     const namespace = prefixes[prefix]
     return namespace ? `${namespace}${localName}` : prefixed
+  }
+}
+
+/**
+ * The name the engine gives a blank node the document left anonymous: a random
+ * 128-bit number in hex, without leading zeros, so usually 32 digits and one
+ * time in sixteen fewer. Sixteen or more covers every length it will produce
+ * short of odds around 1e-19.
+ */
+const GENERATED = /^[0-9a-f]{16,32}$/
+
+/**
+ * Blank node ids that come out the same each time the same text is parsed.
+ *
+ * The app parses the document again on every edit and tab switch, and a blank
+ * node picked as a diagram subject has to match the re-parsed quads or it
+ * vanishes. A labelled node keeps the document's label (`_:g_00` stays
+ * `g_00`), which is what RDF 1.2 reifiers and CONSTRUCT results carry. The
+ * engine names an anonymous one (`[]`, `[ ... ]`, an annotation's reifier)
+ * afresh on every parse, so those are numbered here instead, `anon-0`,
+ * `anon-1`, ..., in the order the document first uses them, skipping any
+ * number a document label already has.
+ */
+function stableBlankNodes(quads: RDFQuad[], content: string): RDFQuad[] {
+  const order: string[] = []
+  const seen = new Set<string>()
+  const visit = (term: RDFTerm) => {
+    if (term.termType === 'BlankNode' && !seen.has(term.value)) {
+      seen.add(term.value)
+      order.push(term.value)
+    } else if (term.termType === 'Quad') {
+      visit(term.subject)
+      visit(term.predicate)
+      visit(term.object)
+    }
+  }
+  for (const q of quads) for (const t of [q.subject, q.object, q.graph]) visit(t as RDFTerm)
+
+  // Generated, and not text the document itself contains: a hex label
+  // written in the document is the document's.
+  const generated = order.filter((label) => GENERATED.test(label) && !content.includes(label))
+  if (generated.length === 0) return quads
+  const taken = new Set(order)
+  const renamed = new Map<string, string>()
+  let n = 0
+  for (const label of generated) {
+    while (taken.has(`anon-${n}`)) n++
+    renamed.set(label, `anon-${n++}`)
+  }
+
+  const rename = <T extends RDFTerm>(term: T): T => {
+    if (term.termType === 'BlankNode') {
+      const to = renamed.get(term.value)
+      return to === undefined ? term : ({ termType: 'BlankNode', value: to } as T)
+    }
+    if (term.termType === 'Quad') {
+      return {
+        ...term,
+        subject: rename(term.subject),
+        predicate: rename(term.predicate),
+        object: rename(term.object),
+        graph: rename(term.graph),
+      } as T
+    }
+    return term
+  }
+  return quads.map((q) => rename(q as RDFTerm) as RDFQuad)
+}
+
+/**
+ * The prefixes an RDF/XML or JSON-LD document declares, read from its text.
+ *
+ * SemOps System's parser reports prefixes for Turtle and TriG only, where the
+ * parsers this replaced reported RDF/XML's `xmlns:` declarations and JSON-LD's
+ * context as well. Without them, every subject of such a document is listed by
+ * its full IRI. A JSON-LD context entry counts when its value is an IRI ending
+ * in `/` or `#`, which is a namespace rather than a term's own IRI.
+ */
+function declaredPrefixes(content: string, syntax: string): Record<string, string> {
+  const prefixes: Record<string, string> = {}
+  if (syntax === 'rdfxml') {
+    for (const m of content.matchAll(/\bxmlns:([A-Za-z_][\w.-]*)\s*=\s*(["'])(.*?)\2/g)) prefixes[m[1]] = m[3]
+  } else if (syntax === 'jsonld') {
+    let doc: unknown
+    try {
+      doc = JSON.parse(content)
+    } catch {
+      return prefixes
+    }
+    const contexts = (d: unknown): unknown[] => {
+      const c = d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, unknown>)['@context'] : undefined
+      return Array.isArray(c) ? c : c ? [c] : []
+    }
+    const top = Array.isArray(doc) ? doc.flatMap(contexts) : contexts(doc)
+    for (const context of top) {
+      if (!context || typeof context !== 'object') continue
+      for (const [name, iri] of Object.entries(context as Record<string, unknown>)) {
+        if (!name.startsWith('@') && typeof iri === 'string' && /^[a-z][a-z0-9+.-]*:\S*[/#]$/i.test(iri)) {
+          prefixes[name] = iri
+        }
+      }
+    }
+  }
+  return prefixes
+}
+
+/** The first syntax error, as a sentence, with a count of the rest. */
+function describeErrors(errors: SemopsParseError[], content: string, syntax: string): string {
+  const [first] = errors
+  const more = errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''
+  if (syntax === 'jsonld' && /remote context|LoadDocumentCallback/i.test(first.message)) {
+    return (
+      `Parse error: the remote JSON-LD context ${remoteContext(content) ?? ''} was not fetched: ` +
+      'this app makes no network requests of its own. Paste the context into the document instead.'
+    )
+  }
+  return `Parse error: ${first.message}${more}`
+}
+
+/** The first context a JSON-LD document names by URL, for the message that says it was not fetched. */
+function remoteContext(content: string): string | undefined {
+  try {
+    const doc = JSON.parse(content) as Record<string, unknown> | Record<string, unknown>[]
+    const contexts = (Array.isArray(doc) ? doc : [doc]).flatMap((d) => {
+      const c = d?.['@context']
+      return Array.isArray(c) ? c : [c]
+    })
+    return contexts.find((c): c is string => typeof c === 'string')
+  } catch {
+    return undefined
   }
 }
