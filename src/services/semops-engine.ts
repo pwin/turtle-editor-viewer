@@ -1,5 +1,6 @@
 import * as glue from 'semops-wasm/semops_wasm_bg.js'
 import wasmUrl from 'semops-wasm/semops_wasm_bg.wasm?url'
+import type { RDFQuad } from '@/types'
 import { fetchWasm } from './wasm-asset'
 
 /**
@@ -45,9 +46,29 @@ import { fetchWasm } from './wasm-asset'
  * the full comparison.
  */
 
+/** A syntax error from `parse`, with zero-based lines and columns. */
+export interface SemopsParseError {
+  message: string
+  line: number
+  column: number
+  endLine: number
+  endColumn: number
+}
+
+/** What `parse` returns: every quad that parsed, the prefixes in document order, the errors. */
+export interface SemopsParseResult {
+  quads: RDFQuad[]
+  prefixes: Record<string, string>
+  errors: SemopsParseError[]
+}
+
 export interface SemopsEngine {
   Store: typeof glue.Store
   Validator: typeof glue.Validator
+  /** Parse a document into rdf-js quads, keeping going past errors where the format allows. */
+  parse: (text: string, format: string, base?: string) => SemopsParseResult
+  /** Write rdf-js quads in `format`, with `prefixes` where the format has them. */
+  serialize: (quads: RDFQuad[], format: string, prefixes: Record<string, string>) => string
 }
 
 /** Where the bytes come from; tests run outside a browser and read the file. */
@@ -63,13 +84,18 @@ export function useSemopsWasmSource(fn: WasmSource): void {
 }
 
 export function loadSemopsEngine(): Promise<SemopsEngine> {
-  engine ??= (async () => {
+  engine ??= (async (): Promise<SemopsEngine> => {
     const bytes = await source()
     const { instance } = await WebAssembly.instantiate(bytes, { './semops_wasm_bg.js': glue })
     glue.__wbg_set_wasm(instance.exports)
     const start = instance.exports.__wbindgen_start
     if (typeof start === 'function') start()
-    return { Store: glue.Store, Validator: glue.Validator }
+    return {
+      Store: glue.Store,
+      Validator: glue.Validator,
+      parse: (text, format, base) => glue.parse(text, format, base) as SemopsParseResult,
+      serialize: (quads, format, prefixes) => glue.serialize(quads, format, prefixes),
+    }
   })().catch((error: unknown) => {
     // Leave the next call free to retry rather than caching the failure.
     engine = undefined

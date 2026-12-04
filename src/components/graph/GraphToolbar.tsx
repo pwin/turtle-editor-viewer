@@ -4,7 +4,7 @@ import { useGraphRegeneration } from './useGraphRegeneration'
 import { RDFParser } from '@/services/rdf-parser'
 import { GraphGenerator } from '@/services/graph-generator'
 import { FileHandler } from '@/services/file-handler'
-import { HylarReasoner } from '@/services/hylar-reasoner'
+import { displayReasoningResults, performReasoning } from '@/services/reasoner'
 import type { GraphEngine, GraphFormat, LayoutDirection } from '@/types'
 import './GraphToolbar.css'
 
@@ -203,15 +203,15 @@ function GraphToolbar() {
       }
 
       // Perform reasoning
-      const reasoningResult = await HylarReasoner.performReasoning(parseResult.quads)
+      const reasoningResult = await performReasoning(parseResult.quads)
       
       if (reasoningResult.error) {
-        alert(`Reasoning error: ${reasoningResult.error}`)
+        alert(reasoningResult.error)
         return
       }
 
       // Display results in new window
-      HylarReasoner.displayReasoningResults(reasoningResult)
+      displayReasoningResults(reasoningResult)
       
     } catch (error) {
       console.error('Show facts error:', error)

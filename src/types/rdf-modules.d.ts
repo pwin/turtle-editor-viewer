@@ -10,4 +10,6 @@ declare module 'semops-wasm/semops_wasm_bg.js' {
   export const Store: typeof import('semops-wasm').Store;
   export const Validator: typeof import('semops-wasm').Validator;
   export const Report: typeof import('semops-wasm').Report;
+  export const parse: typeof import('semops-wasm').parse;
+  export const serialize: typeof import('semops-wasm').serialize;
 }
