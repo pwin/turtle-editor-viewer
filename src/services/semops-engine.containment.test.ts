@@ -40,6 +40,26 @@ const NODE_WASM = pkg('semops-wasm-node', 'semops_wasm_bg.wasm')
  * - `now`: `Date.now`, for SPARQL's `NOW()`.
  * - `__wbindgen_throw`, `__wbindgen_init_externref_table`, `__wbindgen_generic`:
  *   wasm-bindgen's own plumbing.
+ *
+ * Added in 0.34.0, whose graph API (`parse`, `serialize`, `Store.add`/`addAll`/`match`)
+ * takes rdf-js terms and quads from the page, so the module now reads JavaScript values
+ * it is handed. Reviewed against 0.34.0's glue, every one a one-line read or test:
+ *
+ * - `iterator`, `next`, `done`, `value`, `call`: the iterator protocol over an iterable it
+ *   was given (`Symbol.iterator`, then `next.call(it)`). `call` passes a receiver and no
+ *   arguments.
+ * - `get`, `get_unchecked`, `length`, `from`, `entries`: reading what it was given --
+ *   `Reflect.get(value, key)`, `value[i]`, `Array.from`, `Object.entries`.
+ * - `instanceof_ArrayBuffer`, `instanceof_Uint8Array`, `prototypesetcall`: telling bytes
+ *   from other values, and copying them into its memory (`Uint8Array.prototype.set`).
+ * - `__wbindgen_number_get`, `__wbindgen_string_get`, `__wbindgen_boolean_get`,
+ *   `__wbindgen_is_null`, `__wbindgen_is_object`, `__wbindgen_is_function`,
+ *   `__wbindgen_is_undefined`, `__wbindgen_jsval_loose_eq`, `__wbindgen_debug_string`:
+ *   wasm-bindgen's type tests and conversions on those values.
+ *
+ * So the module can now read the objects it is passed and what hangs off them, and call a
+ * method on one with no arguments. That reaches no further than what the page hands it:
+ * none of these names a global, and the glue test below still finds no network API.
  */
 const REVIEWED_IMPORTS = new Set([
   'Error',
@@ -54,6 +74,29 @@ const REVIEWED_IMPORTS = new Set([
   '__wbindgen_throw',
   '__wbindgen_init_externref_table',
   '__wbindgen_generic',
+  // 0.34.0: reading the rdf-js values the graph API is given.
+  'iterator',
+  'next',
+  'done',
+  'value',
+  'call',
+  'get',
+  'get_unchecked',
+  'length',
+  'from',
+  'entries',
+  'instanceof_ArrayBuffer',
+  'instanceof_Uint8Array',
+  'prototypesetcall',
+  '__wbindgen_number_get',
+  '__wbindgen_string_get',
+  '__wbindgen_boolean_get',
+  '__wbindgen_is_null',
+  '__wbindgen_is_object',
+  '__wbindgen_is_function',
+  '__wbindgen_is_undefined',
+  '__wbindgen_jsval_loose_eq',
+  '__wbindgen_debug_string',
 ])
 
 /** `__wbg_now_aa4ccb83129e9e55` to `now`; `__wbindgen_generic_0000000000000001` to `__wbindgen_generic`. */
