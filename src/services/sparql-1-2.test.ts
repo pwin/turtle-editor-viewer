@@ -3,20 +3,20 @@
  * material. Each query in queries/11-sparql-1-2 is run through the app's own
  * parse -> store -> query pipeline against data/bookshop-trail-1.2.ttl.
  *
- * The course lives outside this repo; the suite is skipped if it is absent so
- * CI elsewhere does not fail on a missing sibling checkout.
+ * The course lives outside this repo (see `test-support/sparql-course`); the suite
+ * is skipped, with a warning, if it is absent.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { Writer } from 'n3'
 import type { RDFQuad } from '@/types'
+import { COURSE, courseHas } from '@/test-support/sparql-course'
 import { RDFParser } from './rdf-parser'
 
-const COURSE = 'C:/repos/SPARQL_Course'
 const DATA = join(COURSE, 'data/bookshop-trail-1.2.ttl')
 const QDIR = join(COURSE, 'queries/11-sparql-1-2')
-const available = existsSync(DATA) && existsSync(QDIR)
+const available = courseHas('data/bookshop-trail-1.2.ttl', 'queries/11-sparql-1-2')
 
 // Each test parses the 6,000-line course file, which can take well over Vitest's
 // 5 s default when the suite runs alongside the other files. Not a correctness

@@ -31,9 +31,11 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { fileURLToPath } from 'node:url';
 import { Parser, Store, Writer } from 'n3';
 
-const COURSE = process.env.SPARQL_COURSE ?? 'C:/repos/SPARQL_Course';
+// A sibling checkout by default, as the test suites assume (src/test-support/sparql-course.ts).
+const COURSE = process.env.SPARQL_COURSE ?? fileURLToPath(new URL('../../SPARQL_Course', import.meta.url));
 const DATA_DIR = join(COURSE, 'data');
 const Q_DIR = join(COURSE, 'queries');
 const only = process.argv[2];

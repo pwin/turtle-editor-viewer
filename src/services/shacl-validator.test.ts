@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { COURSE, courseHas } from '@/test-support/sparql-course'
 import { RDFParser } from './rdf-parser'
 import { useSemopsWasmSource } from './semops-engine'
 import { fillMessageTemplate, validateWithShapes } from './shacl-validator'
@@ -264,11 +265,11 @@ ex:named a ex:Person .
   })
 })
 
-const COURSE = 'C:/repos/SPARQL_Course/data'
-const courseAvailable = existsSync(join(COURSE, 'shapes.ttl'))
+const COURSE_DATA = join(COURSE, 'data')
+const courseAvailable = courseHas('data/shapes.ttl', 'data/shapes-advanced.ttl')
 
 describe.skipIf(!courseAvailable)('the SPARQL course shapes', () => {
-  const load = (file: string) => parse(readFileSync(join(COURSE, file), 'utf8'))
+  const load = (file: string) => parse(readFileSync(join(COURSE_DATA, file), 'utf8'))
 
   it('shapes-advanced.ttl: no violations, and the two intended warnings', async () => {
     const data = await load('bookshop-trail-1.1.ttl')
@@ -281,7 +282,7 @@ describe.skipIf(!courseAvailable)('the SPARQL course shapes', () => {
   }, 30_000)
 
   it('shapes.ttl: the module 00 exercise, a shop with nobody in it, is caught', async () => {
-    const text = readFileSync(join(COURSE, 'bookshop-trail-1.1.ttl'), 'utf8')
+    const text = readFileSync(join(COURSE_DATA, 'bookshop-trail-1.1.ttl'), 'utf8')
     const broken = text.replace(/bs:staffCount\s+"?(\d+)"?/, m => m.replace(/\d+/, '0'))
     expect(broken).not.toBe(text)
     const before = await validateWithShapes((await parse(text)).quads, (await load('shapes.ttl')).quads)
