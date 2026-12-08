@@ -285,38 +285,18 @@ function stableBlankNodes(quads: RDFQuad[], content: string): RDFQuad[] {
 }
 
 /**
- * The prefixes an RDF/XML or JSON-LD document declares, read from its text.
+ * The prefixes an RDF/XML document declares, read from its `xmlns:` attributes.
  *
- * SemOps System's parser reports prefixes for Turtle and TriG only, where the
- * parsers this replaced reported RDF/XML's `xmlns:` declarations and JSON-LD's
- * context as well. Without them, every subject of such a document is listed by
- * its full IRI. A JSON-LD context entry counts when its value is an IRI ending
- * in `/` or `#`, which is a namespace rather than a term's own IRI.
+ * SemOps System 0.34.0's parser reports the prefixes of Turtle, TriG and a
+ * JSON-LD `@context`, but none for RDF/XML, where the parser this replaced
+ * reported its `xmlns:` declarations. Without them, every subject of an RDF/XML
+ * document is listed by its full IRI. The next SemOps release reports them
+ * itself (SemopsSystem #94), and this can go then.
  */
 function declaredPrefixes(content: string, syntax: string): Record<string, string> {
   const prefixes: Record<string, string> = {}
   if (syntax === 'rdfxml') {
     for (const m of content.matchAll(/\bxmlns:([A-Za-z_][\w.-]*)\s*=\s*(["'])(.*?)\2/g)) prefixes[m[1]] = m[3]
-  } else if (syntax === 'jsonld') {
-    let doc: unknown
-    try {
-      doc = JSON.parse(content)
-    } catch {
-      return prefixes
-    }
-    const contexts = (d: unknown): unknown[] => {
-      const c = d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, unknown>)['@context'] : undefined
-      return Array.isArray(c) ? c : c ? [c] : []
-    }
-    const top = Array.isArray(doc) ? doc.flatMap(contexts) : contexts(doc)
-    for (const context of top) {
-      if (!context || typeof context !== 'object') continue
-      for (const [name, iri] of Object.entries(context as Record<string, unknown>)) {
-        if (!name.startsWith('@') && typeof iri === 'string' && /^[a-z][a-z0-9+.-]*:\S*[/#]$/i.test(iri)) {
-          prefixes[name] = iri
-        }
-      }
-    }
   }
   return prefixes
 }
