@@ -65,7 +65,7 @@ The diagram is drawn with Graphviz from the subjects you pick.
 
 **Show labels**, next to the filter box, swaps IRIs for names. If a subject has an `rdfs:label` or `skos:prefLabel`, the list shows that instead of `ex:shop-0042`. Where two subjects share a name the IRI is added after it so you can still tell them apart, and hovering over any entry shows its full IRI. It's on when the page opens; untick it to list IRIs.
 
-Blank nodes show up too, when they're the top of a structure rather than nested inside another subject. Ones with a label in the file (`_:g_00`) are listed under that label; anonymous ones (`[] a owl:AllDisjointClasses`) are numbered `anon-0`, `anon-1`… in the order they appear. Those names stay put while you edit, so a blank node you've picked stays drawn.
+Blank nodes show up too, when they're the top of a structure rather than nested inside another subject. Ones with a label in the file (`_:g_00`) are listed under that label; anonymous ones (`[] a owl:AllDisjointClasses`) are numbered `b0`, `b1`… in the order they appear, skipping any of those names the file itself uses as a label. Those names stay put while you edit, so a blank node you've picked stays drawn.
 
 ### Options
 The Graph toolbar lets you change how the diagram is laid out and drawn:
@@ -170,7 +170,6 @@ Three things to know:
 - **A `CONSTRUCT` template holds triples only.** Sub-selects, `OPTIONAL`, `FILTER` and other `{ }` blocks belong in the `WHERE` part. Put one in the template and the parser will complain that it expected `}` and found `{`.
 - **You're querying the active tab.** If a query that worked a minute ago suddenly returns nothing, check which tab is in front.
 - **A GeoSPARQL measurement needs its unit.** `geof:length`, `geof:area`, `geof:perimeter`, `geof:distance` and `geof:buffer` take a unit as their last argument, such as `<http://www.opengis.net/def/uom/OGC/1.0/metre>` (`square_metre` for an area). Leave it out, or name a unit the engine doesn't know, and that column comes back empty, with no error: a function error in a `BIND` leaves the variable unbound. For metres without spelling the unit, use `geof:metricLength`, `geof:metricArea` and the other `metric` functions.
-- **A topology property can repeat rows.** `?a geo:sfWithin ?b` matches through every geometry each side has (default or not, and each serialisation), so a feature with two geometries can appear more than once. Use `SELECT DISTINCT` when you're counting.
 
 ## 5. Validating with SHACL
 

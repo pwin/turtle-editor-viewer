@@ -42,7 +42,7 @@ describe('RDFParser blank node subjects', () => {
   it('gives the same ids when the same text is parsed again', async () => {
     // Two parses, as happens when the SPARQL panel pre-selects a result's
     // subjects and EditorPane then parses the new tab: the selection must
-    // still match. The engine names an anonymous node afresh on every parse.
+    // still match, anonymous nodes included.
     const first = await new RDFParser().parseRDF(RESULT, 'turtle')
     const second = await new RDFParser().parseRDF(RESULT, 'turtle')
     expect(second.subjects).toEqual(first.subjects)
@@ -54,10 +54,15 @@ describe('RDFParser blank node subjects', () => {
   it('does not merge a labelled blank node with an anonymous one', async () => {
     const doc = '_:b0 <http://p> "labelled" . [] <http://p> "anonymous" .'
     const { quads } = await new RDFParser().parseRDF(doc, 'turtle')
-    const ids = new Set(quads.map(q => q.subject.value))
-    expect(ids.size).toBe(2)
-    expect(ids.has('b0')).toBe(true)
-    expect(ids.has('anon-0')).toBe(true)
+    expect(quads.map(q => q.subject.value)).toEqual(['b0', 'b1'])
+  })
+
+  it('does not merge them when the label comes after the anonymous node', async () => {
+    // The anonymous node is met first, so a parser numbering as it reads would
+    // call it b0 and then merge it with the label written further down.
+    const doc = '[] <http://p> "anonymous" . _:b0 <http://p> "labelled" .'
+    const { quads } = await new RDFParser().parseRDF(doc, 'turtle')
+    expect(quads.map(q => [q.subject.value, q.object.value])).toEqual([['b1', 'anonymous'], ['b0', 'labelled']])
   })
 
   it('numbers anonymous blank nodes per parse, in document order', async () => {
@@ -69,20 +74,17 @@ describe('RDFParser blank node subjects', () => {
       <http://s> <http://p> [ <http://q> "x" ] .`
     const first = await new RDFParser().parseRDF(doc, 'turtle')
     const second = await new RDFParser().parseRDF(doc, 'turtle')
-    expect(first.subjects).toEqual(['anon-0', 'anon-1', 'http://s'])
+    expect(first.subjects).toEqual(['b0', 'b1', 'http://s'])
     expect(second.subjects).toEqual(first.subjects)
     const nested = first.quads.find(q => q.object.termType === 'BlankNode')!
-    expect(nested.object.value).toBe('anon-2')
+    expect(nested.object.value).toBe('b2')
   })
 
-  it('numbers every anonymous node, whatever name the engine drew for it', async () => {
-    // The engine names an anonymous node with a random number in hex, shorter
-    // than 32 digits one time in sixteen. Two hundred of them make a short one
-    // all but certain, and each must still be numbered rather than passed through.
-    const doc = Array.from({ length: 200 }, (_, i) => `[] <http://p> ${i} .`).join('\n')
+  it('skips a number the document uses as a label, wherever it uses it', async () => {
+    const doc = '[] <http://p> 1 .\n[] <http://p> 2 .\n_:b1 <http://p> 3 .'
     const { subjects, error } = await new RDFParser().parseRDF(doc, 'turtle')
     expect(error).toBeUndefined()
-    expect(subjects).toEqual(Array.from({ length: 200 }, (_, i) => `anon-${i}`))
+    expect(subjects).toEqual(['b0', 'b2', 'b1'])
   })
 
   it('keeps the TriG and N-Quads the Turtle pane accepted before', async () => {

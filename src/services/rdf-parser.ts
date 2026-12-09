@@ -1,4 +1,4 @@
-import type { RDFQuad, RDFTerm } from '@/types'
+import type { RDFQuad } from '@/types'
 import { extractLabels } from '@/utils/label-utils'
 import { loadSemopsEngine, type SemopsParseError } from './semops-engine'
 
@@ -45,6 +45,16 @@ const SYNTAX: Record<string, string> = {
  * The engine has no HTTP client, so a JSON-LD document whose @context is a URL
  * cannot make it fetch one: the context is refused, and the message says to
  * paste it into the document.
+ *
+ * Blank-node ids are the engine's, and the app relies on them coming out the
+ * same each time the same text is parsed: it parses again on every edit and
+ * tab switch, and a blank node picked as a diagram subject has to match the
+ * re-parsed quads or it vanishes. A labelled node keeps the document's label
+ * (`_:g_00` stays `g_00`); an anonymous one (`[]`, `[ ... ]`, an annotation's
+ * reifier) is numbered `b0`, `b1`, ... in document order, skipping every label
+ * the document uses, wherever it uses it. That is SemOps System's behaviour
+ * from 0.34.1; before it, anonymous nodes were named at random on every parse
+ * and this class numbered them itself.
  */
 export class RDFParser {
   private prefixes: Record<string, string> = {}
@@ -78,8 +88,8 @@ export class RDFParser {
       if (quads.errors.length === 0) result = quads
     }
 
-    const quads = stableBlankNodes(result.quads, content)
-    this.prefixes = Object.keys(result.prefixes).length > 0 ? result.prefixes : declaredPrefixes(content, syntax)
+    const { quads } = result
+    this.prefixes = result.prefixes
     const parsed: RDFParseResult = {
       quads,
       prefixes: this.prefixes,
@@ -216,89 +226,6 @@ export class RDFParser {
     const namespace = prefixes[prefix]
     return namespace ? `${namespace}${localName}` : prefixed
   }
-}
-
-/**
- * The name the engine gives a blank node the document left anonymous: a random
- * 128-bit number in hex, without leading zeros, so usually 32 digits and one
- * time in sixteen fewer. Sixteen or more covers every length it will produce
- * short of odds around 1e-19.
- */
-const GENERATED = /^[0-9a-f]{16,32}$/
-
-/**
- * Blank node ids that come out the same each time the same text is parsed.
- *
- * The app parses the document again on every edit and tab switch, and a blank
- * node picked as a diagram subject has to match the re-parsed quads or it
- * vanishes. A labelled node keeps the document's label (`_:g_00` stays
- * `g_00`), which is what RDF 1.2 reifiers and CONSTRUCT results carry. The
- * engine names an anonymous one (`[]`, `[ ... ]`, an annotation's reifier)
- * afresh on every parse, so those are numbered here instead, `anon-0`,
- * `anon-1`, ..., in the order the document first uses them, skipping any
- * number a document label already has.
- */
-function stableBlankNodes(quads: RDFQuad[], content: string): RDFQuad[] {
-  const order: string[] = []
-  const seen = new Set<string>()
-  const visit = (term: RDFTerm) => {
-    if (term.termType === 'BlankNode' && !seen.has(term.value)) {
-      seen.add(term.value)
-      order.push(term.value)
-    } else if (term.termType === 'Quad') {
-      visit(term.subject)
-      visit(term.predicate)
-      visit(term.object)
-    }
-  }
-  for (const q of quads) for (const t of [q.subject, q.object, q.graph]) visit(t as RDFTerm)
-
-  // Generated, and not text the document itself contains: a hex label
-  // written in the document is the document's.
-  const generated = order.filter((label) => GENERATED.test(label) && !content.includes(label))
-  if (generated.length === 0) return quads
-  const taken = new Set(order)
-  const renamed = new Map<string, string>()
-  let n = 0
-  for (const label of generated) {
-    while (taken.has(`anon-${n}`)) n++
-    renamed.set(label, `anon-${n++}`)
-  }
-
-  const rename = <T extends RDFTerm>(term: T): T => {
-    if (term.termType === 'BlankNode') {
-      const to = renamed.get(term.value)
-      return to === undefined ? term : ({ termType: 'BlankNode', value: to } as T)
-    }
-    if (term.termType === 'Quad') {
-      return {
-        ...term,
-        subject: rename(term.subject),
-        predicate: rename(term.predicate),
-        object: rename(term.object),
-        graph: rename(term.graph),
-      } as T
-    }
-    return term
-  }
-  return quads.map((q) => rename(q as RDFTerm) as RDFQuad)
-}
-
-/**
- * The prefixes an RDF/XML document declares, read from its `xmlns:` attributes.
- *
- * SemOps System 0.34.0's parser reports the prefixes of Turtle, TriG and a
- * JSON-LD `@context`, but none for RDF/XML, where the parser this replaced
- * reported its `xmlns:` declarations. Without them, every subject of an RDF/XML
- * document is listed by its full IRI. The next SemOps release reports them
- * itself (SemopsSystem #94), and this can go then.
- */
-function declaredPrefixes(content: string, syntax: string): Record<string, string> {
-  const prefixes: Record<string, string> = {}
-  if (syntax === 'rdfxml') {
-    for (const m of content.matchAll(/\bxmlns:([A-Za-z_][\w.-]*)\s*=\s*(["'])(.*?)\2/g)) prefixes[m[1]] = m[3]
-  }
-  return prefixes
 }
 
 /** The first syntax error, as a sentence, with a count of the rest. */

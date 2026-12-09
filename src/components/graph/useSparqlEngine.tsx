@@ -41,8 +41,8 @@ type HolosRow = Record<string, HolosTerm>;
  * # What it answers
  *
  * `scripts/course-corpus.mjs` runs the whole SPARQL_Course corpus through it, and should be
- * rerun after an engine upgrade rather than trusted: on SemOps 0.34.0, 132 of the 135
- * queries answer in about 300 ms all told, and the other three are the `SERVICE` queries,
+ * rerun after an engine upgrade rather than trusted: on SemOps 0.34.1, 132 of the 135
+ * queries answer, a few milliseconds each, and the other three are the `SERVICE` queries,
  * which need the fetching described below. Among what that covers:
  *
  *   * **GeoSPARQL.** 73 of GeoSPARQL 1.1's 74 `geof:` functions, the topology properties and
