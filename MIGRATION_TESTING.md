@@ -46,7 +46,7 @@ ex:bob ex:name "Bob" .
 3. Content should appear in main ace editor (white background)
 4. Should NOT appear in a separate textarea below
 
-### ✅ **Issue 4: Hylar OWL-RL Reasoning**
+### ✅ **Issue 4: OWL 2 RL Reasoning (Show Facts)**
 **Added**: Complete reasoning functionality
 **Test**:
 ```turtle

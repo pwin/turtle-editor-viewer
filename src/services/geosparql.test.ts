@@ -14,7 +14,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { Writer } from 'n3'
+import type { RDFQuad } from '@/types'
 import { COURSE, courseHas } from '@/test-support/sparql-course'
 import { RDFParser } from './rdf-parser'
 
@@ -30,7 +30,7 @@ PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
 type Term = { value: string }
 type Row = Record<string, Term>
 interface Store {
-  load(text: string, format: string, base?: string): number
+  addAll(quads: RDFQuad[]): number
   query(query: string, base?: string): unknown
   free(): void
 }
@@ -64,14 +64,12 @@ const queries = available
 /**
  * Course queries known to leave a column unbound, with the reason. Each is an expected
  * failure, so the day the course is fixed the test fails and says to take the entry out.
+ *
+ * Empty now. q59 was here: it called geof:length(?line) with no unit, so ?measuredKm was
+ * unbound on every row, and the course (branch q59-length-unit, ee596a5) now passes the
+ * metre. A course checkout from before that fix fails q59 here, saying which column.
  */
-const KNOWN_UNBOUND: Record<string, string> = {
-  // geof:length(?line) has no unit. GeoSPARQL 1.1 gives geof:length two arguments, and
-  // the one-argument form is geof:metricLength, so measuredKm is unbound on every row.
-  // The fix is in the course, scripts/queries_geo.py: geof:length(?line, uom:metre) or
-  // geof:metricLength(?line).
-  'q59-how-long-is-the-trail.rq': 'geof:length called without a unit',
-}
+const KNOWN_UNBOUND: Record<string, string> = {}
 
 describe.skipIf(!available)('GeoSPARQL: chapter 10 of the SPARQL course', () => {
   let store: Store
@@ -85,16 +83,10 @@ describe.skipIf(!available)('GeoSPARQL: chapter 10 of the SPARQL course', () => 
   beforeAll(async () => {
     const parsed = await new RDFParser().parseRDF(readFileSync(join(COURSE, DATA), 'utf8'), 'turtle')
     expect(parsed.error).toBeUndefined()
-    const writer = new Writer({ format: 'N-Quads' })
-    for (const q of parsed.quads) writer.addQuad(q as never)
-    let text = ''
-    writer.end((err: Error | null, result: string) => {
-      if (err) throw err
-      text = result
-    })
+    // As useSparqlEngine loads the document: the parsed quads, in one crossing.
     const holos = await import('semops-wasm-node')
     store = new holos.Store() as unknown as Store
-    store.load(text, 'nquads', undefined)
+    store.addAll(parsed.quads)
   }, 30_000)
 
   afterAll(() => store?.free())

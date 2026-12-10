@@ -1,12 +1,14 @@
 import * as glue from 'semops-wasm/semops_wasm_bg.js'
 import wasmUrl from 'semops-wasm/semops_wasm_bg.wasm?url'
+import type { RDFQuad } from '@/types'
 import { fetchWasm } from './wasm-asset'
 
 /**
- * Loads both engines: `semops-wasm`, the WebAssembly build of SemOps System at
- * https://github.com/pwin/SemopsSystem. One module holds the HOLOS store and SPARQL 1.2
- * engine (`Store`) and the SHACL engine (`Validator`), sharing one copy of the RDF model,
- * parsers and SPARQL evaluator, where `holos-wasm` and `shacl-wasm` carried two.
+ * Loads the engine: `semops-wasm`, the WebAssembly build of SemOps System at
+ * https://github.com/pwin/SemopsSystem. One module holds the RDF parsers and serialisers
+ * (`parse`, `serialize`), the HOLOS store and SPARQL 1.2 engine (`Store`) and the SHACL
+ * engine (`Validator`), sharing one copy of the RDF model, parsers and SPARQL evaluator,
+ * where `holos-wasm` and `shacl-wasm` carried two.
  *
  * One module means one instantiation. The glue keeps the instance in module state, set by
  * `__wbg_set_wasm`, so the SPARQL panel and the SHACL panel must share it: a second
@@ -34,20 +36,39 @@ import { fetchWasm } from './wasm-asset'
  * readable. The SHACL engine rejects `SERVICE` inside `sh:sparql` constraints, targets and
  * rules, so a shapes file cannot cause a request either.
  *
- * # Why this engine
+ * # The only RDF code in the editor
  *
- * Measured against Comunica over the whole SPARQL_Course corpus by
- * `scripts/engine-comparison.mjs` -- 135 queries, 31,049 quads -- HOLOS answered the 121
- * queries both engines could handle in 367 ms against 17,790 ms, and answered 131 of 135
- * against 126. It also has GeoSPARQL, which Comunica does not, so chapter 10 of the course
- * runs in this editor; and its CONSTRUCT deduplicates, which Comunica's does not, so five of
- * the course's queries return the counts the course documents. See `useSparqlEngine.tsx` for
- * the full comparison.
+ * Parsing and writing every syntax (`parse`, `serialize`), querying (`Store`), OWL 2 RL
+ * reasoning (`Store.entail`) and SHACL validation (`Validator`) all run in this one module.
+ * It took the place of Comunica for SPARQL, and later of n3, rdfxml-streaming-parser, the
+ * @rdfjs JSON-LD parser and serialiser, and hylar-core, with the Node polyfills those
+ * needed. `scripts/course-corpus.mjs` runs the SPARQL course through it; see
+ * `useSparqlEngine.tsx` for what that covers.
  */
+
+/** A syntax error from `parse`, with zero-based lines and columns. */
+export interface SemopsParseError {
+  message: string
+  line: number
+  column: number
+  endLine: number
+  endColumn: number
+}
+
+/** What `parse` returns: every quad that parsed, the prefixes in document order, the errors. */
+export interface SemopsParseResult {
+  quads: RDFQuad[]
+  prefixes: Record<string, string>
+  errors: SemopsParseError[]
+}
 
 export interface SemopsEngine {
   Store: typeof glue.Store
   Validator: typeof glue.Validator
+  /** Parse a document into rdf-js quads, keeping going past errors where the format allows. */
+  parse: (text: string, format: string, base?: string) => SemopsParseResult
+  /** Write rdf-js quads in `format`, with `prefixes` where the format has them. */
+  serialize: (quads: RDFQuad[], format: string, prefixes: Record<string, string>) => string
 }
 
 /** Where the bytes come from; tests run outside a browser and read the file. */
@@ -57,19 +78,24 @@ let source: WasmSource = () => fetchWasm(wasmUrl, 'The SPARQL and SHACL engine')
 
 let engine: Promise<SemopsEngine> | undefined
 
-export function useSemopsWasmSource(fn: WasmSource): void {
+export function setSemopsWasmSource(fn: WasmSource): void {
   source = fn
   engine = undefined
 }
 
 export function loadSemopsEngine(): Promise<SemopsEngine> {
-  engine ??= (async () => {
+  engine ??= (async (): Promise<SemopsEngine> => {
     const bytes = await source()
     const { instance } = await WebAssembly.instantiate(bytes, { './semops_wasm_bg.js': glue })
     glue.__wbg_set_wasm(instance.exports)
     const start = instance.exports.__wbindgen_start
     if (typeof start === 'function') start()
-    return { Store: glue.Store, Validator: glue.Validator }
+    return {
+      Store: glue.Store,
+      Validator: glue.Validator,
+      parse: (text, format, base) => glue.parse(text, format, base) as SemopsParseResult,
+      serialize: (quads, format, prefixes) => glue.serialize(quads, format, prefixes),
+    }
   })().catch((error: unknown) => {
     // Leave the next call free to retry rather than caching the failure.
     engine = undefined

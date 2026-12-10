@@ -3,17 +3,15 @@ import type { RDFQuad, RDFTerm } from '@/types'
 /**
  * Explains the one graph the engines refuse outright.
  *
- * Both the SPARQL store and the SHACL validator reject a whole document that
- * contains an IRI with no scheme, with a parse error naming a line in text the
- * user never wrote -- the N-Quads this app generated. n3, meanwhile, accepts a
- * relative IRI without complaint. So a single `<hasChild>` could cost every
- * query over the document, and the message said only "RDF parse error".
+ * Both the SPARQL store and the SHACL validator reject a whole graph that
+ * contains an IRI with no scheme, so a single `<hasChild>` can cost every query
+ * over the document, and the engine's own message names the term but not what
+ * to do about it.
  *
  * `RDFParser` resolves relative IRIs against `BASE_IRI` in every syntax, which
  * is where this is actually prevented. This is the net under that: it costs a
  * scan only when a load has already failed, and it names the terms, so a path
- * that gets one through produces a sentence a reader can act on instead of a
- * line number.
+ * that gets one through produces a sentence a reader can act on.
  */
 
 /** An absolute IRI begins with a scheme; a blank node and a literal are not IRIs. */

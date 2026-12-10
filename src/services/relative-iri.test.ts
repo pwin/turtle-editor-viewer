@@ -1,66 +1,86 @@
 import { describe, expect, it } from 'vitest'
-import { DataFactory, Parser } from 'n3'
 import type { RDFQuad } from '@/types'
+import { literal, namedNode, quad, turtle } from '@/test-support/rdf'
 import { RDFParser } from './rdf-parser'
 import { describeLoadFailure, findRelativeIris } from './relative-iri'
 
-const { namedNode, literal, quad } = DataFactory
-
-/** n3 accepts a relative IRI, which is how one reaches the engines at all. */
-const parseRaw = (turtle: string): RDFQuad[] => new Parser().parse(turtle) as unknown as RDFQuad[]
+/**
+ * Triples of IRIs, any of them relative. The parser resolves every relative
+ * IRI against its base, so a graph that has one is built by hand: that graph,
+ * arriving some other way, is what this net is for.
+ */
+const iris = (...triples: [string, string, string][]): RDFQuad[] =>
+  triples.map(([s, p, o]) => quad(namedNode(s), namedNode(p), namedNode(o)))
 
 describe('findRelativeIris', () => {
   it('finds none in an absolute graph', () => {
-    expect(findRelativeIris(parseRaw('<http://ex/a> <http://ex/p> <http://ex/b> .'))).toEqual([])
+    expect(findRelativeIris(iris(['http://ex/a', 'http://ex/p', 'http://ex/b']))).toEqual([])
   })
 
   it('finds one in any position', () => {
-    expect(findRelativeIris(parseRaw('<a> <http://ex/p> <http://ex/b> .'))).toEqual(['a'])
-    expect(findRelativeIris(parseRaw('<http://ex/a> <p> <http://ex/b> .'))).toEqual(['p'])
-    expect(findRelativeIris(parseRaw('<http://ex/a> <http://ex/p> <b> .'))).toEqual(['b'])
+    expect(findRelativeIris(iris(['a', 'http://ex/p', 'http://ex/b']))).toEqual(['a'])
+    expect(findRelativeIris(iris(['http://ex/a', 'p', 'http://ex/b']))).toEqual(['p'])
+    expect(findRelativeIris(iris(['http://ex/a', 'http://ex/p', 'b']))).toEqual(['b'])
   })
 
   it('ignores blank nodes and literal text that looks relative', () => {
-    const quads = parseRaw('_:b0 <http://ex/p> "hasChild" . <http://ex/a> <http://ex/p> "_:b1" .')
+    const quads = turtle('_:b0 <http://ex/p> "hasChild" . <http://ex/a> <http://ex/p> "_:b1" .')
     expect(findRelativeIris(quads)).toEqual([])
   })
 
   it("checks a literal's datatype, which is an IRI", () => {
     const quads = [quad(namedNode('http://ex/a'), namedNode('http://ex/p'), literal('1', namedNode('myType')))]
-    expect(findRelativeIris(quads as unknown as RDFQuad[])).toEqual(['myType'])
+    expect(findRelativeIris(quads)).toEqual(['myType'])
   })
 
   it('looks inside an RDF 1.2 triple term', () => {
-    const quads = parseRaw('<http://ex/s> <http://ex/p> <<( <http://ex/a> <relativePredicate> "x" )>> .')
+    const inner = quad(namedNode('http://ex/a'), namedNode('relativePredicate'), literal('x'))
+    const quads = [quad(namedNode('http://ex/s'), namedNode('http://ex/p'), inner)]
     expect(findRelativeIris(quads)).toEqual(['relativePredicate'])
   })
 
   it('reports each term once and stops at the limit', () => {
-    const quads = parseRaw('<a> <p> <b> . <a> <p> <c> . <a> <p> <d> .')
+    const quads = iris(['a', 'p', 'b'], ['a', 'p', 'c'], ['a', 'p', 'd'])
     expect(findRelativeIris(quads)).toEqual(['a', 'p', 'b', 'c', 'd'])
     expect(findRelativeIris(quads, 2)).toHaveLength(2)
   })
 })
 
 describe('describeLoadFailure', () => {
-  const engineError = new Error('loading RDF: RDF parse error: Parser error at line 1 between columns 1 and 14')
+  const engineError = new Error('<hasChild>: No scheme found in an absolute IRI')
 
   it('names the relative IRIs and what to do, keeping the engine text', () => {
-    const message = describeLoadFailure(engineError, parseRaw('<http://ex/a> <hasChild> <http://ex/b> .'))
+    const message = describeLoadFailure(engineError, iris(['http://ex/a', 'hasChild', 'http://ex/b']))
     expect(message).toContain('<hasChild>')
     expect(message).toContain('no scheme')
     expect(message).toContain('@base')
-    expect(message).toContain('Parser error at line 1')
+    expect(message).toContain('No scheme found')
   })
 
   it('agrees with itself about singular and plural', () => {
-    expect(describeLoadFailure(engineError, parseRaw('<a> <http://ex/p> <http://ex/b> .'))).toContain('an IRI with no scheme')
-    expect(describeLoadFailure(engineError, parseRaw('<a> <p> <http://ex/b> .'))).toContain('IRIs with no scheme')
+    expect(describeLoadFailure(engineError, iris(['a', 'http://ex/p', 'http://ex/b']))).toContain('an IRI with no scheme')
+    expect(describeLoadFailure(engineError, iris(['a', 'p', 'http://ex/b']))).toContain('IRIs with no scheme')
   })
 
   it('leaves a failure with another cause as it was', () => {
     const other = new Error('out of memory')
-    expect(describeLoadFailure(other, parseRaw('<http://ex/a> <http://ex/p> <http://ex/b> .'))).toBe('out of memory')
+    expect(describeLoadFailure(other, iris(['http://ex/a', 'http://ex/p', 'http://ex/b']))).toBe('out of memory')
+  })
+
+  it('is reached by the engine refusing such a graph, as the SPARQL store does', async () => {
+    const holos = await import('semops-wasm-node')
+    const store = new holos.Store()
+    const quads = iris(['http://ex/a', 'hasChild', 'http://ex/b'])
+    try {
+      expect(() => store.addAll(quads)).toThrow()
+      try {
+        store.addAll(quads)
+      } catch (error) {
+        expect(describeLoadFailure(error, quads)).toContain('<hasChild>')
+      }
+    } finally {
+      store.free()
+    }
   })
 })
 

@@ -60,6 +60,18 @@ const NODE_WASM = pkg('semops-wasm-node', 'semops_wasm_bg.wasm')
  * So the module can now read the objects it is passed and what hangs off them, and call a
  * method on one with no arguments. That reaches no further than what the page hands it:
  * none of these names a global, and the glue test below still finds no network API.
+ *
+ * Added in 0.34.1, whose graph API and `query` hand quads and rows across as one JSON text
+ * per call instead of one property at a time (SemopsSystem #97). Reviewed against 0.34.1's
+ * glue:
+ *
+ * - `parse`: `JSON.parse(getStringFromWasm0(ptr, len))`, building the objects it returns
+ *   from a string it wrote.
+ * - `stringify`: `JSON.stringify(value)` on the quads it was given, to read them in one
+ *   crossing. JSON.stringify calls a value's own `toJSON`, which is the page's code run on
+ *   the page's own objects, as reading a getter already was.
+ *
+ * Both are JSON functions on values already in hand, and touch nothing outside them.
  */
 const REVIEWED_IMPORTS = new Set([
   'Error',
@@ -97,6 +109,9 @@ const REVIEWED_IMPORTS = new Set([
   '__wbindgen_is_undefined',
   '__wbindgen_jsval_loose_eq',
   '__wbindgen_debug_string',
+  // 0.34.1: quads and rows cross as one JSON text.
+  'parse',
+  'stringify',
 ])
 
 /** `__wbg_now_aa4ccb83129e9e55` to `now`; `__wbindgen_generic_0000000000000001` to `__wbindgen_generic`. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Parser } from 'n3'
+import { turtle } from '@/test-support/rdf'
 import type { RDFQuad } from '@/types'
 import { buildSubjectOptions, extractLabels } from './label-utils'
 
@@ -25,7 +25,7 @@ function parse(ttl: string) {
 @prefix skos: <${PREFIXES.skos}> .
 @prefix ex: <${PREFIXES.ex}> .
 `
-  const quads = new Parser().parse(header + ttl) as unknown as RDFQuad[]
+  const quads = turtle(header + ttl)
   const subjects = [...new Set(quads.map(q => keyOf(q.subject)))].sort()
   return { quads, subjects, labels: extractLabels(quads, keyOf) }
 }

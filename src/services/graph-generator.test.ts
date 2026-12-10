@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Parser } from 'n3'
+import { turtle } from '@/test-support/rdf'
 import type { GraphOptions, RDFQuad } from '@/types'
 import { extractLabels } from '@/utils/label-utils'
 import { GraphGenerator } from './graph-generator'
@@ -42,7 +42,7 @@ function render(ttl: string, options: Partial<GraphOptions> = {}) {
 @prefix skos: <${PREFIXES.skos}> .
 @prefix ex: <${PREFIXES.ex}> .
 `
-  const quads = new Parser().parse(header + ttl) as unknown as RDFQuad[]
+  const quads = turtle(header + ttl)
   const subjects = [...new Set(quads.map(q => keyOf(q.subject)))]
   const labels = extractLabels(quads, keyOf)
   return new GraphGenerator().generateDotFromRDF(

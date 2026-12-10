@@ -1,5 +1,5 @@
-import { Store, Writer } from 'n3'
 import type { RDFQuad, RDFTerm } from '@/types'
+import { loadSemopsEngine } from '@/services/semops-engine'
 
 const XSD_STRING = 'http://www.w3.org/2001/XMLSchema#string'
 
@@ -138,28 +138,28 @@ export function resultTermLexical(term: ResultTerm | undefined): string {
 /**
  * Serialise a CONSTRUCT or DESCRIBE result as Turtle.
  *
- * The result of a CONSTRUCT is a graph, so a set of triples, and holosdb
+ * The result of a CONSTRUCT is a graph, so a set of triples, and the engine
  * returns one: duplicate instantiations of the template are already
- * collapsed, which was the measured difference from Comunica on five of the
- * course's queries. Collecting into a store anyway costs a single pass and
- * keeps deduplication a property of this function rather than of whichever
- * engine is behind it. The editor's prefixes
- * are applied so the output reads like the data it was built from, triple
- * terms included, but only the ones the result actually uses are declared.
+ * collapsed. Collecting into a store anyway costs a single pass and keeps
+ * deduplication a property of this function rather than of whichever engine
+ * is behind it; the store is SemOps System's, which also writes the Turtle and
+ * keeps blank node labels as they came. The editor's prefixes are applied so
+ * the output reads like the data it was built from, triple terms included,
+ * but only the ones the result actually uses are declared.
  */
-export function quadsToTurtle(
+export async function quadsToTurtle(
   quads: RDFQuad[],
   prefixes: Record<string, string> = {},
 ): Promise<string> {
+  const { Store } = await loadSemopsEngine()
   const graph = new Store()
-  for (const quad of quads) graph.addQuad(quad)
-  return new Promise((resolve, reject) => {
-    const writer = new Writer({ format: 'Turtle', prefixes })
-    writer.addQuads(graph.getQuads(null, null, null, null))
-    writer.end((error, result) =>
-      error ? reject(error) : resolve(pruneUnusedPrefixes(result)),
-    )
-  })
+  try {
+    graph.addAll(quads)
+    return pruneUnusedPrefixes(graph.serialize('turtle', prefixes))
+  } finally {
+    // WASM memory never shrinks, so the store goes as soon as it has written.
+    graph.free()
+  }
 }
 
 /**

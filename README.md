@@ -25,8 +25,7 @@ A modern, React-based RDF/Turtle editor and graph visualizer built with TypeScri
 - **State Management**: React Context API with useReducer
 - **Editor**: Monaco Editor with syntax highlighting, self-hosted
 - **Visualization**: Viz.js/Graphviz for graph rendering
-- **RDF Processing**: N3.js (Turtle, RDF 1.2), rdfxml-streaming-parser, @rdfjs/parser-jsonld
-- **SPARQL and SHACL**: [SemOps System](https://github.com/pwin/SemopsSystem)'s `semops-wasm`, one WebAssembly module holding the HOLOS store and SPARQL 1.2 engine and the SHACL engine
+- **RDF, SPARQL, reasoning and SHACL**: [SemOps System](https://github.com/pwin/SemopsSystem)'s `semops-wasm`, one WebAssembly module and the only RDF code in the app: the parsers and serialisers (Turtle, TriG, N-Quads, RDF/XML and JSON-LD, RDF 1.2 included), the HOLOS store and SPARQL 1.2 engine with GeoSPARQL 1.1, OWL 2 RL reasoning, and the SHACL engine
 - **Styling**: Modern CSS with CSS Modules
 - **Development**: ESLint + Prettier + TypeScript
 

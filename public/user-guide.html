@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Turtle Editor Viewer - User Guide</title>
+    <link rel="icon" type="image/png" href="favicon.png">
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
@@ -135,7 +136,7 @@
             <li><strong>Get All</strong> in the Graph toolbar draws the first ten subjects. When you load a new file the first ten are picked for you as well, so there's something to look at straight away.</li>
         </ol>
         <p><strong>Show labels</strong>, next to the filter box, swaps IRIs for names. If a subject has an <code>rdfs:label</code> or <code>skos:prefLabel</code>, the list shows that instead of <code>ex:shop-0042</code>. Where two subjects share a name the IRI is added after it so you can still tell them apart, and hovering over any entry shows its full IRI. It's on when the page opens; untick it to list IRIs.</p>
-        <p>Blank nodes show up too, when they're the top of a structure rather than nested inside another subject. Ones with a label in the file (<code>_:g_00</code>) are listed under that label; anonymous ones (<code>[] a owl:AllDisjointClasses</code>) are numbered <code>anon-0</code>, <code>anon-1</code>… in the order they appear. Those names stay put while you edit, so a blank node you've picked stays drawn.</p>
+        <p>Blank nodes show up too, when they're the top of a structure rather than nested inside another subject. Ones with a label in the file (<code>_:g_00</code>) are listed under that label; anonymous ones (<code>[] a owl:AllDisjointClasses</code>) are numbered <code>b0</code>, <code>b1</code>… in the order they appear, skipping any of those names the file itself uses as a label. Those names stay put while you edit, so a blank node you've picked stays drawn.</p>
 
         <h3>Options</h3>
         <p>The Graph toolbar lets you change how the diagram is laid out and drawn:</p>
@@ -192,6 +193,7 @@
             <li><code>ASK</code>: yes or no.</li>
             <li><code>CONSTRUCT</code> and <code>DESCRIBE</code>: a graph, which can go straight into a new tab.</li>
             <li>RDF 1.2 in queries: annotation blocks <code>{| |}</code> in patterns, triple terms <code>&lt;&lt;( )&gt;&gt;</code>, and <code>rdf:reifies</code>, all match what's in your data. Literals with a text direction (<code>"مرحبا"@ar--rtl</code>) keep it.</li>
+            <li>GeoSPARQL 1.1: 73 of its 74 <code>geof:</code> functions (distances, areas and lengths, the topological relations, buffers and hulls, the spatial aggregates such as <code>geof:aggUnion</code>), the topology properties such as <code>?a geo:sfWithin ?b</code>, and geometries written as WKT, GeoJSON, GML or KML. WKT in CRS84, EPSG:4326, the British National Grid (EPSG:27700), Web Mercator and the UTM zones is converted before it's compared.</li>
         </ul>
 
         <h3>Reading the results</h3>
@@ -230,6 +232,7 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
             <li><strong><code>HAVING</code> can't see your <code>AS</code> names.</strong> In <code>SELECT ?shop (COUNT(?x) AS ?n) … HAVING (?n &gt; 1)</code>, <code>?n</code> isn't bound yet when <code>HAVING</code> runs, so nothing comes back. Repeat the aggregate instead: <code>HAVING (COUNT(?x) &gt; 1)</code>. That's how SPARQL is specified, not a quirk of this engine.</li>
             <li><strong>A <code>CONSTRUCT</code> template holds triples only.</strong> Sub-selects, <code>OPTIONAL</code>, <code>FILTER</code> and other <code>{ }</code> blocks belong in the <code>WHERE</code> part. Put one in the template and the parser will complain that it expected <code>}</code> and found <code>{</code>.</li>
             <li><strong>You're querying the active tab.</strong> If a query that worked a minute ago suddenly returns nothing, check which tab is in front.</li>
+            <li><strong>A GeoSPARQL measurement needs its unit.</strong> <code>geof:length</code>, <code>geof:area</code>, <code>geof:perimeter</code>, <code>geof:distance</code> and <code>geof:buffer</code> take a unit as their last argument, such as <code>&lt;http://www.opengis.net/def/uom/OGC/1.0/metre&gt;</code> (<code>square_metre</code> for an area). Leave it out, or name a unit the engine doesn't know, and that column comes back empty, with no error: a function error in a <code>BIND</code> leaves the variable unbound. For metres without spelling the unit, use <code>geof:metricLength</code>, <code>geof:metricArea</code> and the other <code>metric</code> functions.</li>
         </ul>
 
         <h2 id="shacl">5. Validating with SHACL</h2>
@@ -266,34 +269,35 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
         </ul>
 
         <h2 id="rdf-1-2">6. RDF 1.2 and SPARQL 1.2</h2>
-        <p>The parser (n3.js 2.2) and the query engine (HOLOS, in SemOps System 0.31) both speak the 1.2 versions of the standards, and the app has been checked against each feature below. Here's what you can rely on, and what to watch for.</p>
+        <p>The parser, the query engine, the reasoner and the SHACL engine are all SemOps System 0.34, and all speak the 1.2 versions of the standards. The app has been checked against each feature below. Here's what you can rely on, and what to watch for.</p>
 
         <h3>What works</h3>
         <ul>
             <li><strong>Turtle 1.2 input</strong>: the <code>VERSION "1.2"</code> line; triple terms <code>&lt;&lt;( s p o )&gt;&gt;</code>, nested ones included; annotations <code>{| … |}</code>; reifiers, whether written <code>~ :r</code>, <code>&lt;&lt; s p o &gt;&gt;</code> or <code>&lt;&lt; s p o ~ :r &gt;&gt;</code>; literals with a text direction such as <code>"مرحبا"@ar--rtl</code>; and <code>rdf:JSON</code> literals.</li>
+            <li><strong>RDF/XML 1.2 input</strong>: a triple term written as <code>rdf:parseType="Triple"</code>, and an <code>its:dir</code> direction.</li>
             <li><strong>JSON-LD input</strong>: <code>@direction</code> on a value is read and kept.</li>
+            <li><strong>To JSON-LD</strong> writes a literal's text direction as <code>@direction</code>.</li>
             <li><strong>SPARQL 1.2</strong>: all of the above in <code>WHERE</code> patterns and in <code>CONSTRUCT</code> templates; the <code>VERSION</code> line; <code>TRIPLE</code>, <code>SUBJECT</code>, <code>PREDICATE</code>, <code>OBJECT</code> and <code>isTRIPLE</code>; <code>LANGDIR</code>, <code>hasLANG</code>, <code>hasLANGDIR</code> and <code>STRLANGDIR</code>.</li>
             <li><strong>Results</strong>: the table shows triple terms as <code>&lt;&lt;( s p o )&gt;&gt;</code> and directions as <code>@ar--rtl</code>; the JSON export uses the SPARQL 1.2 results format (<code>"type": "triple"</code>, <code>"its:dir"</code>).</li>
             <li><strong>Turtle output</strong>, whether from a query, <strong>To Turtle</strong> or <strong>Save File</strong>: triple terms and directions come out as they went in.</li>
             <li><strong>Diagram</strong>: triple terms as dark-green nodes, reifier blank nodes, and the optional dashed links.</li>
-            <li><strong>Reasoner</strong>: runs over 1.2 data. A triple term is treated as a single value to reason <em>about</em>, not something to reason <em>inside</em>, and <strong>Show Facts</strong> prints triple terms and directions properly.</li>
+            <li><strong>Reasoner</strong>: runs over 1.2 data. A triple term is treated as a single value to reason <em>about</em>, not something to reason <em>inside</em>, and <strong>Show Facts</strong> prints triple terms and directions properly. An inferred triple that copies a literal with a direction (say, through <code>rdfs:subPropertyOf</code>) keeps the direction.</li>
             <li><strong>SHACL validation</strong> reads 1.2 data, triple terms and all, and shapes can target and constrain it.</li>
         </ul>
 
         <h3>What doesn't, yet</h3>
         <ul>
-            <li><strong>RDF/XML input</strong> predates 1.2: a triple term written as <code>rdf:parseType="Triple"</code> is dropped without a word, and an <code>its:dir</code> direction is ignored (the language tag survives).</li>
-            <li><strong>To JSON-LD</strong> has no way to write a triple term, so it fails if your data has any. A literal's text direction is dropped too, as JSON-LD <code>@direction</code> isn't written out.</li>
+            <li><strong>To JSON-LD</strong> has no way to write a triple term, so it fails if your data has any.</li>
             <li><strong>The diagram shows a literal's text only</strong>: no language tag, direction or datatype, so <code>"مرحبا"@ar--rtl</code> looks like any other string. That's true of ordinary <code>@en</code> tags as well.</li>
-            <li><strong>Inferred triples</strong> that copy a literal with a direction (say, through <code>rdfs:subPropertyOf</code>) come back from the reasoner without the direction.</li>
             <li><strong>CSV export</strong> is plain values: a triple term becomes the text <code>&lt;&lt;( s p o )&gt;&gt;</code>, and language tags and directions are left off.</li>
             <li><strong>SPARQL Update</strong> (<code>INSERT</code>, <code>DELETE</code>, whether 1.1 or 1.2) isn't run. The panel only asks questions; change data in the editor.</li>
         </ul>
 
         <h2>7. Advanced Features</h2>
 
-        <h3>Reasoning (Hylar)</h3>
-        <p>There's a built-in OWL 2 RL reasoner. Click <strong>Show Facts</strong> in the Graph toolbar and a new window lists the <strong>explicit</strong> triples (the ones in your data) and the <strong>implicit</strong> ones the reasoner worked out from them.</p>
+        <h3>Reasoning (OWL 2 RL)</h3>
+        <p>There's a built-in OWL 2 RL reasoner, SemOps System's. Click <strong>Show Facts</strong> in the Graph toolbar and a new window lists the <strong>explicit</strong> triples (the ones in your data) and the <strong>implicit</strong> ones the reasoner worked out from them, RDFS included.</p>
+        <p>If the data contradicts itself under OWL 2 RL (an individual in two disjoint classes, two individuals both <code>owl:sameAs</code> and <code>owl:differentFrom</code> each other, a maximum cardinality broken), the window says so at the top, with each contradiction and the rule that found it. The inferred triples are listed in full either way.</p>
 
         <h3>Format conversion</h3>
         <p><strong>To Turtle</strong> and <strong>To JSON-LD</strong> in the Graph toolbar rewrite the active tab's data in that format, in place.</p>
@@ -311,7 +315,7 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
         <p>This tool is built so that it can be used with data you'd rather not send anywhere. Here is exactly what that means, in plain terms, so you can decide for yourself.</p>
 
         <h3>Everything runs in the page</h3>
-        <p>The Turtle parser, the Graphviz renderer, the SPARQL and SHACL engines (SemOps System, one WebAssembly module) and the reasoner (Hylar) all run inside your browser tab. They're served from the same place as the page itself, never from a content-delivery network, and none of them phones home. There's no analytics, no telemetry, no crash reporting, and no "look up this prefix online" convenience. The one such lookup a library used to carry (prefix.cc, inside a serialiser this app never calls) has been cut out of the build altogether. The engines have no way to make a network request at all. SemOps System's server can send performance figures to a monitoring service; that code isn't in the browser build, and the editor's tests fail if a new version ever brings it in.</p>
+        <p>The Graphviz renderer and SemOps System, one WebAssembly module holding the parsers, the SPARQL engine, the reasoner and the SHACL engine, all run inside your browser tab. They're served from the same place as the page itself, never from a content-delivery network, and none of them phones home. There's no analytics, no telemetry, no crash reporting, and no "look up this prefix online" convenience. The engine has no way to make a network request at all. SemOps System's server can send performance figures to a monitoring service; that code isn't in the browser build, and the editor's tests fail if a new version ever brings it in.</p>
 
         <h3>The only things that leave the browser, and only when you ask</h3>
         <ul>
@@ -320,7 +324,7 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
         </ul>
         <p>That's the whole list. In particular:</p>
         <ul>
-            <li><strong>JSON-LD contexts are not fetched.</strong> A JSON-LD document whose <code>@context</code> is a URL would normally make the parser go and get it; here it's refused with a message asking you to paste the context into the document. That request would have been made by the document, not by you.</li>
+            <li><strong>JSON-LD contexts are not fetched.</strong> A JSON-LD document whose <code>@context</code> is a URL would make many parsers go and get it; this one has no way to, so it's refused with a message asking you to paste the context into the document. That request would have been made by the document, not by you.</li>
             <li><strong>Shapes can't reach out.</strong> The SHACL engine rejects <code>SERVICE</code> inside <code>sh:sparql</code> constraints, SPARQL targets and rules outright.</li>
             <li><strong>Nothing is stored.</strong> No cookies, no local storage, no account. Close the tab and it's gone.</li>
         </ul>
@@ -333,18 +337,17 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
         <ul>
             <li>The policy allows connections to any <code>http:</code> or <code>https:</code> address, because that's what <code>SERVICE</code> needs. To restrict it to approved endpoints, send a <code>Content-Security-Policy</code> header from your web server with a tighter <code>connect-src</code> (say, <code>connect-src 'self' https://sparql.example.internal</code>); the browser applies both, and the stricter one wins. Drop <code>http:</code> if all your endpoints are HTTPS.</li>
             <li>Everything the page needs is in the deployed folder: no outbound access is required to run it, so it works on a network with no route to the internet.</li>
-            <li>The dependency tree is audited (<code>npm audit</code>) and pruned to what the app actually imports. The one advisory that reaches the browser is against the DOMPurify copy inside the Monaco editor's own bundle: five advisories, one of them critical, each in a sanitiser option Monaco does not use, and the only markdown it sanitises is the app's own static text. Monaco's copy is out of our hands, so the editor is kept current as a matter of course. The rest are development tools that never reach the built app. SECURITY.md has the detail.</li>
+            <li>The dependency tree is audited (<code>npm audit</code>) and pruned to what the app actually imports. The only advisories it reports are against the DOMPurify copy inside the Monaco editor's own bundle: seven of them, the worst rated high, each in a sanitiser option Monaco does not use, and the only markdown it sanitises is the app's own static text. Monaco's copy is out of our hands, and no Monaco release yet carries one that clears them, so the editor is kept current as a matter of course. SECURITY.md has the detail.</li>
         </ul>
 
         <h3>Things worth knowing</h3>
         <ul>
             <li><strong>A link can carry a URL.</strong> <code>?dot=https://…</code> fetches whatever address the link names. That's the point of it, and it's also why you should treat such a link like any other link: it will load that file into your editor.</li>
-            <li><strong>The reasoner is old.</strong> Hylar uses <code>eval</code> internally for rules with arithmetic in them. The OWL 2 RL rules it ships with have none, so that path is never taken here, and the policy above would refuse it if it were. Adding custom rules on top of Hylar would need a different reasoner.</li>
             <li><strong>Nothing here is a substitute for your own review.</strong> The source is public; the checks described are the ones that have been done, and the <code>SECURITY.md</code> file in the repository says how to repeat them.</li>
         </ul>
 
         <div class="footer">
-            <p>Turtle Editor Viewer v2.4.0</p>
+            <p>Turtle Editor Viewer v2.6.0</p>
         </div>
     </div>
 </body>
