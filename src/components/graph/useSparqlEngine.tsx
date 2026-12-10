@@ -1,8 +1,9 @@
 import { useState, useCallback, useRef } from 'react';
+import type { QueryResult, SelectRow, Store as HolosStore } from 'semops-wasm';
 import type { RDFQuad } from '@/types';
 import { quadsToTurtle, resultVars, termToResult, type ResultRow } from '@/utils/sparql-results';
 import { loadSemopsEngine } from '@/services/semops-engine';
-import { runFederatedQuery, type FederatableStore } from '@/services/federation';
+import { runFederatedQuery } from '@/services/federation';
 import { describeLoadFailure } from '@/services/relative-iri';
 
 export interface SparqlResult {
@@ -12,28 +13,9 @@ export interface SparqlResult {
   booleanResult?: boolean;
 }
 
-/** As much of holos-wasm as this hook uses beyond what federation needs. */
-interface HolosStore extends FederatableStore {
-  /** Add rdf-js quads in one crossing, returning how many were new. */
-  addAll(quads: RDFQuad[]): number;
-  /** A boolean for ASK, N-Triples strings for CONSTRUCT/DESCRIBE, term rows for SELECT. */
-  query(query: string, base?: string): unknown;
-  /** The plan as JSON, with the statistics from running it. */
-  explain(query: string, base?: string): string;
-  readonly size: number;
-  free?: () => void;
-}
-
-/** A SELECT row: variable name to a term in rdf-js shape, with unbound variables absent. */
-type HolosTerm = {
-  termType: string;
-  value: string;
-  language?: string;
-  /** `'ltr'`, `'rtl'`, or empty when the literal has none. Supplied since holos-wasm 0.19.0. */
-  direction?: string;
-  datatype?: { value: string };
-};
-type HolosRow = Record<string, HolosTerm>;
+// The store and its results use the package's own types (SemOps System 0.34.2 declares them,
+// SemopsSystem #100): `QueryResult` is a boolean for ASK, N-Triples strings for CONSTRUCT and
+// DESCRIBE, and for SELECT term rows with unbound variables absent.
 
 /**
  * Runs a query against the open document, in HOLOS, SemOps System's SPARQL 1.2 engine.
@@ -41,7 +23,7 @@ type HolosRow = Record<string, HolosTerm>;
  * # What it answers
  *
  * `scripts/course-corpus.mjs` runs the whole SPARQL_Course corpus through it, and should be
- * rerun after an engine upgrade rather than trusted: on SemOps 0.34.1, 132 of the 135
+ * rerun after an engine upgrade rather than trusted: on SemOps 0.34.2, 132 of the 135
  * queries answer, a few milliseconds each, and the other three are the `SERVICE` queries,
  * which need the fetching described below. Among what that covers:
  *
@@ -91,7 +73,7 @@ export function useSparqlEngine() {
     // package's own entry module uses the ESM-integration proposal for Wasm, which Vite
     // cannot build. The parser and the SHACL validator are in the same module and share it.
     const { Store } = await loadSemopsEngine();
-    const store = new Store() as unknown as HolosStore;
+    const store = new Store();
     if (quads.length > 0) {
       try {
         store.addAll(quads);
@@ -113,7 +95,8 @@ export function useSparqlEngine() {
       // No DESCRIBE rewriting: holosdb answers DESCRIBE itself. The previous engine did not,
       // so this hook turned `DESCRIBE <uri>` into a CONSTRUCT with a regex, which got the
       // common shapes right and quietly mangled the rest.
-      const out = await runFederatedQuery(store, query);
+      // Federation hands back what the store's query returned, which it keeps opaque.
+      const out = (await runFederatedQuery(store, query)) as QueryResult;
 
       if (typeof out === 'boolean') {
         const resultObj = { booleanResult: out };
@@ -140,7 +123,7 @@ export function useSparqlEngine() {
         return resultObj;
       }
 
-      const rows = out as HolosRow[];
+      const rows = out as SelectRow[];
       const vars = resultVars(rows);
       const bindings: ResultRow[] = rows.map((row) => {
         const encoded: ResultRow = {};
@@ -149,7 +132,7 @@ export function useSparqlEngine() {
           // termToResult takes rdf-js terms, which is what the binding returns, so every term
           // kind it knows -- a literal's language, its datatype -- is encoded without this
           // hook deciding what a term is.
-          if (term) encoded[v] = termToResult(term as never);
+          if (term) encoded[v] = termToResult(term);
         }
         return encoded;
       });

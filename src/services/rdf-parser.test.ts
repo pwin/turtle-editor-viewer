@@ -103,6 +103,23 @@ describe('RDFParser blank node subjects', () => {
     expect(result.quads).toHaveLength(1)
   })
 
+  it('loses only the statement with a string left open, mid-edit', async () => {
+    // A short string cannot span lines, so the error ends at the line break. Before SemOps
+    // 0.34.2 everything after the open quote was lost (SemopsSystem #101).
+    const doc = [
+      '@prefix ex: <http://example.org/t#> .',
+      'ex:a ex:p ex:o .',
+      'ex:c ex:p "oops .',
+      'ex:d ex:p ex:o .',
+      'ex:e ex:p "fine" .',
+      'ex:f ex:p ex:o .',
+    ].join('\n')
+    const result = await new RDFParser().parseRDF(doc, 'turtle')
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors?.[0].line).toBe(2)
+    expect(result.subjects).toEqual(['ex:a', 'ex:d', 'ex:e', 'ex:f'])
+  })
+
   it('reads the prefixes an RDF/XML or JSON-LD document declares', async () => {
     const xml = `<?xml version="1.0"?>
 <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:ex="http://ex/">

@@ -131,6 +131,23 @@ describe.skipIf(!available)('GeoSPARQL: chapter 10 of the SPARQL course', () => 
     }
   })
 
+  it('measures in QUDT and EPSG units as well as OGC ones, and leaves an unknown unit unbound', () => {
+    // GeoSPARQL 1.1 recommends QUDT (section 10.3); SemOps System takes it from 0.34.2.
+    const [row] = select(`${PREFIXES}
+      SELECT (geof:length(?line, <http://www.opengis.net/def/uom/OGC/1.0/metre>) AS ?ogc)
+             (geof:length(?line, <http://qudt.org/vocab/unit/M>) AS ?qudt)
+             (geof:length(?line, <http://qudt.org/vocab/unit/KiloM>) AS ?km)
+             (geof:length(?line, <http://www.opengis.net/def/uom/EPSG/0/9001>) AS ?epsg)
+             (geof:length(?line, <http://example.org/not-a-unit>) AS ?unknown)
+      WHERE { ?seg a bs:TrailSegment ; geo:hasDefaultGeometry/geo:asWKT ?line } LIMIT 1`)
+    const metres = Number(row.ogc.value)
+    expect(metres).toBeGreaterThan(0)
+    expect(Number(row.qudt.value)).toBeCloseTo(metres, 6)
+    expect(Number(row.epsg.value)).toBeCloseTo(metres, 6)
+    expect(Number(row.km.value)).toBeCloseTo(metres / 1000, 6)
+    expect(row.unknown).toBeUndefined()
+  })
+
   it('answers the GeoSPARQL 1.1 functions and aggregates that arrived in SemOps 0.34.0', () => {
     const [row] = select(`${PREFIXES}
       SELECT (COUNT(?s) AS ?n) (geof:aggBoundingBox(?point) AS ?box) (geof:aggCentroid(?point) AS ?centre)
