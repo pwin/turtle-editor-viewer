@@ -1,3 +1,4 @@
+import type { Inconsistency } from 'semops-wasm'
 import type { RDFQuad } from '@/types'
 import { loadSemopsEngine } from './semops-engine'
 
@@ -17,26 +18,17 @@ import { loadSemopsEngine } from './semops-engine'
  * is written even when there are some, so both are shown.
  */
 
-/** One contradiction the OWL 2 RL rules found. */
-export interface Inconsistency {
-  /** The rule that found it, as the OWL 2 RL profile names it: `cax-dw`, `eq-diff1`, ... */
-  rule: string
-  message: string
-}
-
 export interface ReasoningResult {
   explicitTriples: string[]
   implicitTriples: string[]
+  /**
+   * Each contradiction the OWL 2 RL rules found: the rule, as the profile names it (`cax-dw`,
+   * `eq-diff1`, ...), a message, and the terms involved. The engine's own type.
+   */
   inconsistencies: Inconsistency[]
   /** How many there were: the engine lists the first thousand. */
   inconsistencyCount: number
   error?: string
-}
-
-interface EntailReport {
-  graph: string
-  inconsistencyCount: number
-  inconsistencies: { rule: string; message: string }[]
 }
 
 const empty = (error: string): ReasoningResult => ({
@@ -63,7 +55,7 @@ export async function performReasoning(quads: RDFQuad[]): Promise<ReasoningResul
     const { Store, serialize } = await loadSemopsEngine()
     store = new Store()
     store.addAll(quads)
-    const report = store.entail('owl-rl', undefined, undefined) as EntailReport
+    const report = store.entail('owl-rl', undefined, undefined)
 
     const inferred = (store.match(undefined, undefined, undefined, {
       termType: 'NamedNode',
@@ -79,7 +71,7 @@ export async function performReasoning(quads: RDFQuad[]): Promise<ReasoningResul
     return {
       explicitTriples: lines(serialize(quads, 'nquads', {})),
       implicitTriples: lines(serialize(inferred as RDFQuad[], 'nquads', {})),
-      inconsistencies: report.inconsistencies.map(({ rule, message }) => ({ rule, message })),
+      inconsistencies: report.inconsistencies,
       inconsistencyCount: report.inconsistencyCount,
     }
   } catch (error) {

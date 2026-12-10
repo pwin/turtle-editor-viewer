@@ -1,6 +1,6 @@
 import type { RDFQuad } from '@/types'
 import { extractLabels } from '@/utils/label-utils'
-import { loadSemopsEngine, type SemopsParseError } from './semops-engine'
+import { loadSemopsEngine, type ParseError } from './semops-engine'
 
 export interface RDFParseResult {
   quads: RDFQuad[]
@@ -9,7 +9,7 @@ export interface RDFParseResult {
   /** The first syntax error, as a sentence, when there was any. */
   error?: string
   /** Every syntax error, with zero-based lines and columns, as editors count them. */
-  errors?: SemopsParseError[]
+  errors?: ParseError[]
   labels?: Record<string, string>
 }
 
@@ -229,7 +229,7 @@ export class RDFParser {
 }
 
 /** The first syntax error, as a sentence, with a count of the rest. */
-function describeErrors(errors: SemopsParseError[], content: string, syntax: string): string {
+function describeErrors(errors: ParseError[], content: string, syntax: string): string {
   const [first] = errors
   const more = errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''
   if (syntax === 'jsonld' && /remote context|LoadDocumentCallback/i.test(first.message)) {

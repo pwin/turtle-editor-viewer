@@ -169,7 +169,7 @@ Three things to know:
 - **`HAVING` can't see your `AS` names.** In `SELECT ?shop (COUNT(?x) AS ?n) … HAVING (?n > 1)`, `?n` isn't bound yet when `HAVING` runs, so nothing comes back. Repeat the aggregate instead: `HAVING (COUNT(?x) > 1)`. That's how SPARQL is specified, not a quirk of this engine.
 - **A `CONSTRUCT` template holds triples only.** Sub-selects, `OPTIONAL`, `FILTER` and other `{ }` blocks belong in the `WHERE` part. Put one in the template and the parser will complain that it expected `}` and found `{`.
 - **You're querying the active tab.** If a query that worked a minute ago suddenly returns nothing, check which tab is in front.
-- **A GeoSPARQL measurement needs its unit.** `geof:length`, `geof:area`, `geof:perimeter`, `geof:distance` and `geof:buffer` take a unit as their last argument, such as `<http://www.opengis.net/def/uom/OGC/1.0/metre>` (`square_metre` for an area). Leave it out, or name a unit the engine doesn't know, and that column comes back empty, with no error: a function error in a `BIND` leaves the variable unbound. For metres without spelling the unit, use `geof:metricLength`, `geof:metricArea` and the other `metric` functions.
+- **A GeoSPARQL measurement needs its unit.** `geof:length`, `geof:area`, `geof:perimeter`, `geof:distance` and `geof:buffer` take a unit as their last argument. OGC's unit IRIs work (`<http://www.opengis.net/def/uom/OGC/1.0/metre>`, `square_metre` for an area), and so do QUDT's, the vocabulary GeoSPARQL 1.1 recommends (`<http://qudt.org/vocab/unit/M>`, `KiloM`, `M2`, `HA` and the rest), and EPSG's. Leave it out, or name a unit the engine doesn't know, and that column comes back empty, with no error: a function error in a `BIND` leaves the variable unbound. For metres without spelling the unit, use `geof:metricLength`, `geof:metricArea` and the other `metric` functions.
 
 ## 5. Validating with SHACL
 
@@ -289,4 +289,4 @@ Data can't run code, either. Everything that comes from a file, IRIs, labels, li
 - **Nothing here is a substitute for your own review.** The source is public; the checks described are the ones that have been done, and the [SECURITY.md](SECURITY.md) file in the repository says how to repeat them.
 
 ---
-*Turtle Editor Viewer v2.6.0*
+*Turtle Editor Viewer v2.6.1*

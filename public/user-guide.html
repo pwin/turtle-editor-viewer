@@ -232,7 +232,7 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
             <li><strong><code>HAVING</code> can't see your <code>AS</code> names.</strong> In <code>SELECT ?shop (COUNT(?x) AS ?n) … HAVING (?n &gt; 1)</code>, <code>?n</code> isn't bound yet when <code>HAVING</code> runs, so nothing comes back. Repeat the aggregate instead: <code>HAVING (COUNT(?x) &gt; 1)</code>. That's how SPARQL is specified, not a quirk of this engine.</li>
             <li><strong>A <code>CONSTRUCT</code> template holds triples only.</strong> Sub-selects, <code>OPTIONAL</code>, <code>FILTER</code> and other <code>{ }</code> blocks belong in the <code>WHERE</code> part. Put one in the template and the parser will complain that it expected <code>}</code> and found <code>{</code>.</li>
             <li><strong>You're querying the active tab.</strong> If a query that worked a minute ago suddenly returns nothing, check which tab is in front.</li>
-            <li><strong>A GeoSPARQL measurement needs its unit.</strong> <code>geof:length</code>, <code>geof:area</code>, <code>geof:perimeter</code>, <code>geof:distance</code> and <code>geof:buffer</code> take a unit as their last argument, such as <code>&lt;http://www.opengis.net/def/uom/OGC/1.0/metre&gt;</code> (<code>square_metre</code> for an area). Leave it out, or name a unit the engine doesn't know, and that column comes back empty, with no error: a function error in a <code>BIND</code> leaves the variable unbound. For metres without spelling the unit, use <code>geof:metricLength</code>, <code>geof:metricArea</code> and the other <code>metric</code> functions.</li>
+            <li><strong>A GeoSPARQL measurement needs its unit.</strong> <code>geof:length</code>, <code>geof:area</code>, <code>geof:perimeter</code>, <code>geof:distance</code> and <code>geof:buffer</code> take a unit as their last argument. OGC's unit IRIs work (<code>&lt;http://www.opengis.net/def/uom/OGC/1.0/metre&gt;</code>, <code>square_metre</code> for an area), and so do QUDT's, the vocabulary GeoSPARQL 1.1 recommends (<code>&lt;http://qudt.org/vocab/unit/M&gt;</code>, <code>KiloM</code>, <code>M2</code>, <code>HA</code> and the rest), and EPSG's. Leave it out, or name a unit the engine doesn't know, and that column comes back empty, with no error: a function error in a <code>BIND</code> leaves the variable unbound. For metres without spelling the unit, use <code>geof:metricLength</code>, <code>geof:metricArea</code> and the other <code>metric</code> functions.</li>
         </ul>
 
         <h2 id="shacl">5. Validating with SHACL</h2>
@@ -347,7 +347,7 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
         </ul>
 
         <div class="footer">
-            <p>Turtle Editor Viewer v2.6.0</p>
+            <p>Turtle Editor Viewer v2.6.1</p>
         </div>
     </div>
 </body>

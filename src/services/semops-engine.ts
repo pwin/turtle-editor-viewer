@@ -1,6 +1,5 @@
 import * as glue from 'semops-wasm/semops_wasm_bg.js'
 import wasmUrl from 'semops-wasm/semops_wasm_bg.wasm?url'
-import type { RDFQuad } from '@/types'
 import { fetchWasm } from './wasm-asset'
 
 /**
@@ -46,29 +45,21 @@ import { fetchWasm } from './wasm-asset'
  * `useSparqlEngine.tsx` for what that covers.
  */
 
-/** A syntax error from `parse`, with zero-based lines and columns. */
-export interface SemopsParseError {
-  message: string
-  line: number
-  column: number
-  endLine: number
-  endColumn: number
-}
-
-/** What `parse` returns: every quad that parsed, the prefixes in document order, the errors. */
-export interface SemopsParseResult {
-  quads: RDFQuad[]
-  prefixes: Record<string, string>
-  errors: SemopsParseError[]
-}
+/**
+ * What `parse` returns (every quad that parsed, the prefixes in document order, the errors)
+ * and one of its syntax errors, with zero-based lines and columns. The package declares
+ * these, and every other shape it hands over, from SemOps System 0.34.2 (SemopsSystem #100);
+ * before that they were declared here by hand.
+ */
+export type { ParseError, ParseResult } from 'semops-wasm'
 
 export interface SemopsEngine {
   Store: typeof glue.Store
   Validator: typeof glue.Validator
   /** Parse a document into rdf-js quads, keeping going past errors where the format allows. */
-  parse: (text: string, format: string, base?: string) => SemopsParseResult
+  parse: typeof glue.parse
   /** Write rdf-js quads in `format`, with `prefixes` where the format has them. */
-  serialize: (quads: RDFQuad[], format: string, prefixes: Record<string, string>) => string
+  serialize: typeof glue.serialize
 }
 
 /** Where the bytes come from; tests run outside a browser and read the file. */
@@ -93,8 +84,8 @@ export function loadSemopsEngine(): Promise<SemopsEngine> {
     return {
       Store: glue.Store,
       Validator: glue.Validator,
-      parse: (text, format, base) => glue.parse(text, format, base) as SemopsParseResult,
-      serialize: (quads, format, prefixes) => glue.serialize(quads, format, prefixes),
+      parse: glue.parse,
+      serialize: glue.serialize,
     }
   })().catch((error: unknown) => {
     // Leave the next call free to retry rather than caching the failure.
