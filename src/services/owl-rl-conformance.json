@@ -1,0 +1,710 @@
+{
+ "about": "OWL 2 RL conformance cases for SemOps System's Store.entail(\"owl-rl\"). The reference is HermiT 1.4.5 through ROBOT 1.9.10 (reason, with the SubClass, EquivalentClass, ClassAssertion and PropertyAssertion generators, indirect included), measured 15 December 2026; facts ROBOT does not print but HermiT entails (checked by adding their negation) are added. Terms are named with ex: and xsd:.",
+ "prefixes": "@prefix ex: <http://example.org/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .",
+ "cases": {
+  "cax-adc": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:C a owl:Class .\nex:a a owl:NamedIndividual .\n[] a owl:AllDisjointClasses ; owl:members ( ex:A ex:B ex:C ) . ex:a a ex:A , ex:C .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "cax-dw": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:a a owl:NamedIndividual .\nex:A owl:disjointWith ex:B . ex:a a ex:A , ex:B .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "cax-eqc": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:A owl:equivalentClass ex:B . ex:a a ex:A . ex:b a ex:B .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:a> a <ex:B>",
+     "<ex:b> a <ex:A>",
+     "<ex:b> a <ex:B>"
+    ],
+    "P": [],
+    "S": [
+     "<ex:A> ⊑ <ex:B>",
+     "<ex:B> ⊑ <ex:A>"
+    ]
+   }
+  },
+  "cax-sco": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:a a owl:NamedIndividual .\nex:A rdfs:subClassOf ex:B . ex:a a ex:A .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:a> a <ex:B>"
+    ],
+    "P": [],
+    "S": [
+     "<ex:A> ⊑ <ex:B>"
+    ]
+   }
+  },
+  "cls-com": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:C a owl:Class .\nex:c a owl:NamedIndividual .\nex:C rdfs:subClassOf [ a owl:Class ; owl:complementOf ex:A ] . ex:c a ex:C , ex:A .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "cls-avf": {
+   "rl": true,
+   "ttl": "ex:D a owl:Class .\nex:Q a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:Q rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:allValuesFrom ex:D ] . ex:a a ex:Q ; ex:p ex:b .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>",
+     "<ex:b> a <ex:D>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>"
+    ],
+    "S": []
+   }
+  },
+  "cls-hv1-data": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:d a owl:DatatypeProperty .\nex:a a owl:NamedIndividual .\nex:Q rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:d ; owl:hasValue \"v\" ] . ex:a a ex:Q .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>"
+    ],
+    "P": [
+     "<ex:a> <ex:d> \"v\""
+    ],
+    "S": []
+   }
+  },
+  "cls-hv1": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:v a owl:NamedIndividual .\nex:Q rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:hasValue ex:v ] . ex:a a ex:Q .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:v>"
+    ],
+    "S": []
+   }
+  },
+  "cls-hv2": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:v a owl:NamedIndividual .\n[ a owl:Restriction ; owl:onProperty ex:p ; owl:hasValue ex:v ] rdfs:subClassOf ex:Q . ex:a ex:p ex:v .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:v>"
+    ],
+    "S": []
+   }
+  },
+  "cls-int1": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:C a owl:Class .\nex:a a owl:NamedIndividual .\nex:C owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( ex:A ex:B ) ] . ex:a a ex:A , ex:B .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:a> a <ex:B>",
+     "<ex:a> a <ex:C>"
+    ],
+    "P": [],
+    "S": [
+     "<ex:C> ⊑ <ex:A>",
+     "<ex:C> ⊑ <ex:B>"
+    ]
+   }
+  },
+  "cls-maxc1": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:Q rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:maxCardinality \"0\"^^xsd:nonNegativeInteger ] . ex:a a ex:Q ; ex:p ex:b .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "cls-int2": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:C a owl:Class .\nex:c a owl:NamedIndividual .\nex:C owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( ex:A ex:B ) ] . ex:c a ex:C .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:c> a <ex:A>",
+     "<ex:c> a <ex:B>",
+     "<ex:c> a <ex:C>"
+    ],
+    "P": [],
+    "S": [
+     "<ex:C> ⊑ <ex:A>",
+     "<ex:C> ⊑ <ex:B>"
+    ]
+   }
+  },
+  "cls-maxc2": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:B a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:c a owl:NamedIndividual .\nex:Q rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:maxCardinality \"1\"^^xsd:nonNegativeInteger ] . ex:a a ex:Q ; ex:p ex:b , ex:c . ex:b a ex:B .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>",
+     "<ex:b> a <ex:B>",
+     "<ex:c> a <ex:B>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:a> <ex:p> <ex:c>"
+    ],
+    "S": []
+   }
+  },
+  "cls-maxqc1": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:D a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:Q rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:maxQualifiedCardinality \"0\"^^xsd:nonNegativeInteger ; owl:onClass ex:D ] . ex:a a ex:Q ; ex:p ex:b . ex:b a ex:D .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "cls-nothing2": {
+   "rl": true,
+   "ttl": "ex:a a owl:NamedIndividual .\nex:a a owl:Nothing .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "cls-maxqc3": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:D a owl:Class .\nex:E a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:c a owl:NamedIndividual .\nex:Q rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:maxQualifiedCardinality \"1\"^^xsd:nonNegativeInteger ; owl:onClass ex:D ] . ex:a a ex:Q ; ex:p ex:b , ex:c . ex:b a ex:D , ex:E . ex:c a ex:D .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>",
+     "<ex:b> a <ex:D>",
+     "<ex:b> a <ex:E>",
+     "<ex:c> a <ex:D>",
+     "<ex:c> a <ex:E>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:a> <ex:p> <ex:c>"
+    ],
+    "S": []
+   }
+  },
+  "cls-oo": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\n[ a owl:Class ; owl:oneOf ( ex:a ex:b ) ] rdfs:subClassOf ex:Q .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>",
+     "<ex:b> a <ex:Q>"
+    ],
+    "P": [],
+    "S": []
+   }
+  },
+  "cls-svf1": {
+   "rl": true,
+   "ttl": "ex:D a owl:Class .\nex:Q a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\n[ a owl:Restriction ; owl:onProperty ex:p ; owl:someValuesFrom ex:D ] rdfs:subClassOf ex:Q . ex:a ex:p ex:b . ex:b a ex:D .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>",
+     "<ex:b> a <ex:D>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>"
+    ],
+    "S": []
+   }
+  },
+  "cls-svf2": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\n[ a owl:Restriction ; owl:onProperty ex:p ; owl:someValuesFrom owl:Thing ] rdfs:subClassOf ex:Q . ex:a ex:p ex:b .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>"
+    ],
+    "S": []
+   }
+  },
+  "cls-uni": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:U a owl:Class .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\n[ a owl:Class ; owl:unionOf ( ex:A ex:B ) ] rdfs:subClassOf ex:U . ex:a a ex:A . ex:b a ex:B .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:a> a <ex:U>",
+     "<ex:b> a <ex:B>",
+     "<ex:b> a <ex:U>"
+    ],
+    "P": [],
+    "S": [
+     "<ex:A> ⊑ <ex:U>",
+     "<ex:B> ⊑ <ex:U>"
+    ]
+   }
+  },
+  "combined": {
+   "rl": true,
+   "ttl": "ex:Person a owl:Class .\nex:Parent a owl:Class .\nex:Ancestor a owl:Class .\nex:hasChild a owl:ObjectProperty .\nex:hasParent a owl:ObjectProperty .\nex:hasDescendant a owl:ObjectProperty .\nex:ann a owl:NamedIndividual .\nex:bob a owl:NamedIndividual .\nex:cat a owl:NamedIndividual .\nex:hasChild owl:inverseOf ex:hasParent . ex:hasChild rdfs:subPropertyOf ex:hasDescendant . ex:hasDescendant a owl:TransitiveProperty . ex:hasChild rdfs:domain ex:Parent . ex:Parent rdfs:subClassOf ex:Person . ex:hasParent rdfs:range ex:Parent . [ a owl:Restriction ; owl:onProperty ex:hasDescendant ; owl:someValuesFrom owl:Thing ] rdfs:subClassOf ex:Ancestor . ex:ann ex:hasChild ex:bob . ex:bob ex:hasChild ex:cat .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:ann> a <ex:Ancestor>",
+     "<ex:ann> a <ex:Parent>",
+     "<ex:ann> a <ex:Person>",
+     "<ex:bob> a <ex:Ancestor>",
+     "<ex:bob> a <ex:Parent>",
+     "<ex:bob> a <ex:Person>"
+    ],
+    "P": [
+     "<ex:ann> <ex:hasChild> <ex:bob>",
+     "<ex:ann> <ex:hasDescendant> <ex:bob>",
+     "<ex:ann> <ex:hasDescendant> <ex:cat>",
+     "<ex:bob> <ex:hasChild> <ex:cat>",
+     "<ex:bob> <ex:hasDescendant> <ex:cat>",
+     "<ex:bob> <ex:hasParent> <ex:ann>",
+     "<ex:cat> <ex:hasParent> <ex:bob>"
+    ],
+    "S": [
+     "<ex:Parent> ⊑ <ex:Person>"
+    ]
+   }
+  },
+  "dl-some-super": {
+   "rl": false,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:C a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:A rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:someValuesFrom ex:B ] . [ a owl:Restriction ; owl:onProperty ex:p ; owl:someValuesFrom ex:B ] rdfs:subClassOf ex:C . ex:a a ex:A .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:a> a <ex:C>"
+    ],
+    "P": [],
+    "S": [
+     "<ex:A> ⊑ <ex:C>"
+    ]
+   }
+  },
+  "dl-defined-class": {
+   "rl": false,
+   "ttl": "ex:Person a owl:Class .\nex:Parent a owl:Class .\nex:hasChild a owl:ObjectProperty .\nex:ann a owl:NamedIndividual .\nex:bob a owl:NamedIndividual .\nex:Parent owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( ex:Person [ a owl:Restriction ; owl:onProperty ex:hasChild ; owl:someValuesFrom ex:Person ] ) ] . ex:ann a ex:Person ; ex:hasChild ex:bob . ex:bob a ex:Person .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:ann> a <ex:Parent>",
+     "<ex:ann> a <ex:Person>",
+     "<ex:bob> a <ex:Person>"
+    ],
+    "P": [
+     "<ex:ann> <ex:hasChild> <ex:bob>"
+    ],
+    "S": [
+     "<ex:Parent> ⊑ <ex:Person>"
+    ]
+   }
+  },
+  "dl-union-super": {
+   "rl": false,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:C a owl:Class .\nex:D a owl:Class .\nex:a a owl:NamedIndividual .\nex:A rdfs:subClassOf [ a owl:Class ; owl:unionOf ( ex:B ex:C ) ] . ex:B rdfs:subClassOf ex:D . ex:C rdfs:subClassOf ex:D . ex:a a ex:A .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:a> a <ex:D>"
+    ],
+    "P": [],
+    "S": [
+     "<ex:A> ⊑ <ex:D>",
+     "<ex:B> ⊑ <ex:D>",
+     "<ex:C> ⊑ <ex:D>"
+    ]
+   }
+  },
+  "eq-diff1": {
+   "rl": true,
+   "ttl": "ex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:a owl:sameAs ex:b ; owl:differentFrom ex:b .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "dt-not-type": {
+   "rl": true,
+   "ttl": "ex:d a owl:DatatypeProperty .\nex:a a owl:NamedIndividual .\nex:a ex:d \"abc\"^^xsd:integer .\n",
+   "reference": {
+    "inconsistent": true,
+    "note": "HermiT refuses \"abc\"^^xsd:integer as malformed; under OWL 2 RL (dt-not-type) and RDF 1.1 D-entailment an ill-typed literal is a contradiction."
+   }
+  },
+  "eq-diff2": {
+   "rl": true,
+   "ttl": "ex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\n[] a owl:AllDifferent ; owl:members ( ex:a ex:b ) . ex:a owl:sameAs ex:b .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "eq-rep": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:c a owl:NamedIndividual .\nex:a owl:sameAs ex:b . ex:a a ex:A ; ex:p ex:c .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:b> a <ex:A>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:c>",
+     "<ex:b> <ex:p> <ex:c>"
+    ],
+    "S": []
+   }
+  },
+  "prp-adp": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:q a owl:ObjectProperty .\nex:r a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\n[] a owl:AllDisjointProperties ; owl:members ( ex:p ex:q ex:r ) . ex:a ex:p ex:b . ex:a ex:r ex:b .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "open-world-avf": {
+   "rl": true,
+   "ttl": "ex:Q a owl:Class .\nex:D a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:Q rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:allValuesFrom ex:D ] . ex:a a ex:Q .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:Q>"
+    ],
+    "P": [],
+    "S": []
+   }
+  },
+  "prp-asyp": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:p a owl:AsymmetricProperty . ex:a ex:p ex:b . ex:b ex:p ex:a .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "prp-eqp": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:q a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:c a owl:NamedIndividual .\nex:d a owl:NamedIndividual .\nex:p owl:equivalentProperty ex:q . ex:a ex:p ex:b . ex:c ex:q ex:d .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:a> <ex:q> <ex:b>",
+     "<ex:c> <ex:p> <ex:d>",
+     "<ex:c> <ex:q> <ex:d>"
+    ],
+    "S": []
+   }
+  },
+  "prp-dom": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:p rdfs:domain ex:A . ex:a ex:p ex:b .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>"
+    ],
+    "S": []
+   }
+  },
+  "prp-dom-data": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:d a owl:DatatypeProperty .\nex:a a owl:NamedIndividual .\nex:d rdfs:domain ex:A . ex:a ex:d \"v\" .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>"
+    ],
+    "P": [
+     "<ex:a> <ex:d> \"v\""
+    ],
+    "S": []
+   }
+  },
+  "prp-fp": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:c a owl:NamedIndividual .\nex:p a owl:FunctionalProperty . ex:a ex:p ex:b , ex:c . ex:b a ex:A .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:b> a <ex:A>",
+     "<ex:c> a <ex:A>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:a> <ex:p> <ex:c>"
+    ],
+    "S": []
+   }
+  },
+  "prp-ifp": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:c a owl:NamedIndividual .\nex:p a owl:InverseFunctionalProperty . ex:a ex:p ex:c . ex:b ex:p ex:c . ex:a a ex:A .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:b> a <ex:A>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:c>",
+     "<ex:b> <ex:p> <ex:c>"
+    ],
+    "S": []
+   }
+  },
+  "prp-irp": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:p a owl:IrreflexiveProperty . ex:a ex:p ex:a .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "prp-inv": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:q a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:c a owl:NamedIndividual .\nex:d a owl:NamedIndividual .\nex:p owl:inverseOf ex:q . ex:a ex:p ex:b . ex:c ex:q ex:d .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:b> <ex:q> <ex:a>",
+     "<ex:c> <ex:q> <ex:d>",
+     "<ex:d> <ex:p> <ex:c>"
+    ],
+    "S": []
+   }
+  },
+  "prp-key": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:k a owl:DatatypeProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:A owl:hasKey ( ex:k ) . ex:a a ex:A ; ex:k \"1\" . ex:b a ex:A , ex:B ; ex:k \"1\" .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:a> a <ex:B>",
+     "<ex:b> a <ex:A>",
+     "<ex:b> a <ex:B>"
+    ],
+    "P": [
+     "<ex:a> <ex:k> \"1\"",
+     "<ex:b> <ex:k> \"1\""
+    ],
+    "S": []
+   }
+  },
+  "prp-npa1": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\n[] a owl:NegativePropertyAssertion ; owl:sourceIndividual ex:a ; owl:assertionProperty ex:p ; owl:targetIndividual ex:b . ex:a ex:p ex:b .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "prp-npa2": {
+   "rl": true,
+   "ttl": "ex:d a owl:DatatypeProperty .\nex:a a owl:NamedIndividual .\n[] a owl:NegativePropertyAssertion ; owl:sourceIndividual ex:a ; owl:assertionProperty ex:d ; owl:targetValue \"x\" . ex:a ex:d \"x\" .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "prp-pdw": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:q a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:p owl:propertyDisjointWith ex:q . ex:a ex:p ex:b . ex:a ex:q ex:b .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "prp-rng": {
+   "rl": true,
+   "ttl": "ex:B a owl:Class .\nex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:p rdfs:range ex:B . ex:a ex:p ex:b .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:b> a <ex:B>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>"
+    ],
+    "S": []
+   }
+  },
+  "prp-spo1": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:q a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:p rdfs:subPropertyOf ex:q . ex:a ex:p ex:b .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:a> <ex:q> <ex:b>"
+    ],
+    "S": []
+   }
+  },
+  "prp-spo2": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:q a owl:ObjectProperty .\nex:r a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:c a owl:NamedIndividual .\nex:r owl:propertyChainAxiom ( ex:p ex:q ) . ex:a ex:p ex:b . ex:b ex:q ex:c .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:a> <ex:r> <ex:c>",
+     "<ex:b> <ex:q> <ex:c>"
+    ],
+    "S": []
+   }
+  },
+  "prp-symp": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:p a owl:SymmetricProperty . ex:a ex:p ex:b .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:b> <ex:p> <ex:a>"
+    ],
+    "S": []
+   }
+  },
+  "prp-trp": {
+   "rl": true,
+   "ttl": "ex:p a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:c a owl:NamedIndividual .\nex:d a owl:NamedIndividual .\nex:p a owl:TransitiveProperty . ex:a ex:p ex:b . ex:b ex:p ex:c . ex:c ex:p ex:d .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:a> <ex:p> <ex:c>",
+     "<ex:a> <ex:p> <ex:d>",
+     "<ex:b> <ex:p> <ex:c>",
+     "<ex:b> <ex:p> <ex:d>",
+     "<ex:c> <ex:p> <ex:d>"
+    ],
+    "S": []
+   }
+  },
+  "scm-dom-chain": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:p a owl:ObjectProperty .\nex:q a owl:ObjectProperty .\nex:a a owl:NamedIndividual .\nex:b a owl:NamedIndividual .\nex:p rdfs:subPropertyOf ex:q . ex:q rdfs:domain ex:A . ex:A rdfs:subClassOf ex:B . ex:a ex:p ex:b .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [
+     "<ex:a> a <ex:A>",
+     "<ex:a> a <ex:B>"
+    ],
+    "P": [
+     "<ex:a> <ex:p> <ex:b>",
+     "<ex:a> <ex:q> <ex:b>"
+    ],
+    "S": [
+     "<ex:A> ⊑ <ex:B>"
+    ]
+   }
+  },
+  "scm-eqc": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:C a owl:Class .\nex:A owl:equivalentClass ex:B . ex:B rdfs:subClassOf ex:C .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [],
+    "S": [
+     "<ex:A> ⊑ <ex:B>",
+     "<ex:A> ⊑ <ex:C>",
+     "<ex:B> ⊑ <ex:A>",
+     "<ex:B> ⊑ <ex:C>"
+    ]
+   }
+  },
+  "scm-int": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:C a owl:Class .\nex:C owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( ex:A ex:B ) ] .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [],
+    "S": [
+     "<ex:C> ⊑ <ex:A>",
+     "<ex:C> ⊑ <ex:B>"
+    ]
+   }
+  },
+  "scm-sco": {
+   "rl": true,
+   "ttl": "ex:A a owl:Class .\nex:B a owl:Class .\nex:C a owl:Class .\nex:A rdfs:subClassOf ex:B . ex:B rdfs:subClassOf ex:C .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [],
+    "S": [
+     "<ex:A> ⊑ <ex:B>",
+     "<ex:A> ⊑ <ex:C>",
+     "<ex:B> ⊑ <ex:C>"
+    ]
+   }
+  },
+  "prp-fp-data": {
+   "rl": true,
+   "ttl": "ex:d a owl:DatatypeProperty , owl:FunctionalProperty . ex:a a owl:NamedIndividual ; ex:d 1921 , 1923 .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "prp-fp-data-same-value": {
+   "rl": true,
+   "ttl": "ex:d a owl:DatatypeProperty , owl:FunctionalProperty . ex:a a owl:NamedIndividual ; ex:d 1 , \"01\"^^xsd:integer .\n",
+   "reference": {
+    "inconsistent": false,
+    "T": [],
+    "P": [
+     "<ex:a> <ex:d> \"01\"^^<xsd:integer>",
+     "<ex:a> <ex:d> \"1\"^^<xsd:integer>"
+    ],
+    "S": []
+   }
+  },
+  "cls-maxc-data": {
+   "rl": true,
+   "ttl": "ex:d a owl:DatatypeProperty . ex:Q a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:d ; owl:maxCardinality \"1\"^^xsd:nonNegativeInteger ] . ex:a a owl:NamedIndividual , ex:Q ; ex:d 1 , 2 .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  },
+  "prp-pdw-data": {
+   "rl": true,
+   "ttl": "ex:d a owl:DatatypeProperty . ex:e a owl:DatatypeProperty . ex:d owl:propertyDisjointWith ex:e . ex:a a owl:NamedIndividual ; ex:d \"v\" ; ex:e \"v\" .\n",
+   "reference": {
+    "inconsistent": true
+   }
+  }
+ }
+}
