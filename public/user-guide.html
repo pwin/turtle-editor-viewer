@@ -298,6 +298,11 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
         <h3>Reasoning (OWL 2 RL)</h3>
         <p>There's a built-in OWL 2 RL reasoner, SemOps System's. Click <strong>Show Facts</strong> in the Graph toolbar and a new window lists the <strong>explicit</strong> triples (the ones in your data) and the <strong>implicit</strong> ones the reasoner worked out from them, RDFS included.</p>
         <p>If the data contradicts itself under OWL 2 RL (an individual in two disjoint classes, two individuals both <code>owl:sameAs</code> and <code>owl:differentFrom</code> each other, a maximum cardinality broken), the window says so at the top, with each contradiction and the rule that found it. The inferred triples are listed in full either way.</p>
+        <p>It has been checked against HermiT, a full description-logic reasoner, and agrees with it wherever OWL 2 RL promises to: the same verdict on whether the data is consistent and, for data inside the OWL 2 RL profile, the same types and property values for every named individual. The editor's tests repeat the check, rule by rule. Where it falls short:</p>
+        <ul>
+            <li><strong>Two contradictions it doesn't report yet</strong>: a functional data property, or a data property with a maximum cardinality, given more values than it allows (an object property's are reported), and a literal that isn't a value of its datatype, such as <code>"abc"^^xsd:integer</code>.</li>
+            <li><strong>It doesn't classify.</strong> Like any OWL 2 RL reasoner, it won't find a subclass relation that only follows from a class's definition, or a class nothing can belong to. A description-logic reasoner such as HermiT does both.</li>
+        </ul>
 
         <h3>Format conversion</h3>
         <p><strong>To Turtle</strong> and <strong>To JSON-LD</strong> in the Graph toolbar rewrite the active tab's data in that format, in place.</p>
@@ -347,7 +352,7 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
         </ul>
 
         <div class="footer">
-            <p>Turtle Editor Viewer v2.6.1</p>
+            <p>Turtle Editor Viewer v2.6.2</p>
         </div>
     </div>
 </body>

@@ -244,6 +244,11 @@ There's a built-in OWL 2 RL reasoner, SemOps System's. Click **Show Facts** in t
 
 If the data contradicts itself under OWL 2 RL (an individual in two disjoint classes, two individuals both `owl:sameAs` and `owl:differentFrom` each other, a maximum cardinality broken), the window says so at the top, with each contradiction and the rule that found it. The inferred triples are listed in full either way.
 
+It has been checked against HermiT, a full description-logic reasoner, and agrees with it wherever OWL 2 RL promises to: the same verdict on whether the data is consistent and, for data inside the OWL 2 RL profile, the same types and property values for every named individual. The editor's tests repeat the check, rule by rule. Where it falls short:
+
+- **Two contradictions it doesn't report yet**: a functional data property, or a data property with a maximum cardinality, given more values than it allows (an object property's are reported), and a literal that isn't a value of its datatype, such as `"abc"^^xsd:integer`.
+- **It doesn't classify.** Like any OWL 2 RL reasoner, it won't find a subclass relation that only follows from a class's definition, or a class nothing can belong to. A description-logic reasoner such as HermiT does both.
+
 ### Format conversion
 **To Turtle** and **To JSON-LD** in the Graph toolbar rewrite the active tab's data in that format, in place.
 
@@ -289,4 +294,4 @@ Data can't run code, either. Everything that comes from a file, IRIs, labels, li
 - **Nothing here is a substitute for your own review.** The source is public; the checks described are the ones that have been done, and the [SECURITY.md](SECURITY.md) file in the repository says how to repeat them.
 
 ---
-*Turtle Editor Viewer v2.6.1*
+*Turtle Editor Viewer v2.6.2*
