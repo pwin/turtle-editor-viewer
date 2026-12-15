@@ -163,7 +163,7 @@ export function displayReasoningResults(result: ReasoningResult): void {
         <textarea readonly id="implicit"></textarea>
 
         <br><br>
-        <button onclick="window.close()">Close Window</button>
+        <button id="close-window">Close Window</button>
       </body>
     </html>
   `)
@@ -175,6 +175,10 @@ export function displayReasoningResults(result: ReasoningResult): void {
   // written as HTML: a literal containing "</textarea><img onerror=...>"
   // would otherwise run in this window, which shares the app's origin.
   const doc = resultWindow.document
+  // The window starts as about:blank, so it inherits this page's Content-Security-Policy,
+  // which allows no inline script: an onclick attribute here is blocked, and the button did
+  // nothing. The handler is attached from this module instead, which the policy allows.
+  doc.getElementById('close-window')?.addEventListener('click', () => resultWindow.close())
   const setText = (id: string, text: string) => {
     const el = doc.getElementById(id)
     if (el) el.textContent = text
