@@ -193,7 +193,7 @@
             <li><code>ASK</code>: yes or no.</li>
             <li><code>CONSTRUCT</code> and <code>DESCRIBE</code>: a graph, which can go straight into a new tab.</li>
             <li>RDF 1.2 in queries: annotation blocks <code>{| |}</code> in patterns, triple terms <code>&lt;&lt;( )&gt;&gt;</code>, and <code>rdf:reifies</code>, all match what's in your data. Literals with a text direction (<code>"مرحبا"@ar--rtl</code>) keep it.</li>
-            <li>GeoSPARQL 1.1: 73 of its 74 <code>geof:</code> functions (distances, areas and lengths, the topological relations, buffers and hulls, the spatial aggregates such as <code>geof:aggUnion</code>), the topology properties such as <code>?a geo:sfWithin ?b</code>, and geometries written as WKT, GeoJSON, GML or KML. WKT in CRS84, EPSG:4326, the British National Grid (EPSG:27700), Web Mercator and the UTM zones is converted before it's compared.</li>
+            <li>GeoSPARQL 1.1: all 74 of its <code>geof:</code> functions (distances, areas and lengths, the topological relations, buffers and hulls, the spatial aggregates such as <code>geof:aggUnion</code>, and <code>geof:asDGGS</code>, which gives a geometry's cells in the AusPIX discrete global grid), the topology properties such as <code>?a geo:sfWithin ?b</code>, and geometries written as WKT, GeoJSON, GML or KML. WKT in CRS84, EPSG:4326, the British National Grid (EPSG:27700), Web Mercator and the UTM zones is converted before it's compared.</li>
         </ul>
 
         <h3>Reading the results</h3>
@@ -352,7 +352,7 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
         </ul>
 
         <div class="footer">
-            <p>Turtle Editor Viewer v2.6.2</p>
+            <p>Turtle Editor Viewer v2.7.0</p>
         </div>
     </div>
 </body>

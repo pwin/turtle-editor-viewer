@@ -27,7 +27,7 @@ PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
 PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
 `
 
-type Term = { value: string }
+type Term = { value: string; termType?: string; datatype?: { value: string } }
 type Row = Record<string, Term>
 interface Store {
   addAll(quads: RDFQuad[]): number
@@ -158,5 +158,35 @@ describe.skipIf(!available)('GeoSPARQL: chapter 10 of the SPARQL course', () => 
     expect(row.centre.value).toMatch(/POINT/)
     expect(row.type.value).toBe('http://www.opengis.net/ont/sf#Point')
     expect(Number(row.west.value)).toBeLessThan(0)
+  })
+
+  it('gives every settlement an AusPIX cell with geof:asDGGS, the 74th function (SemOps 0.35.0)', () => {
+    const rows = select(`${PREFIXES}
+      PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+      SELECT ?s (geof:asDGGS(?point, "https://w3id.org/dggs/auspix"^^xsd:anyURI) AS ?cell)
+      WHERE { ?s a bs:Settlement ; geo:hasDefaultGeometry/geo:asWKT ?point }`)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) {
+      expect(r.cell?.termType).toBe('Literal')
+      expect(r.cell?.datatype?.value).toBe('http://www.opengis.net/ont/geosparql#dggsLiteral')
+      expect(r.cell?.value).toMatch(/^<https:\/\/w3id\.org\/dggs\/auspix> CELL \([NOPQRS]\d+\)$/)
+    }
+  })
+})
+
+describe('geof:asDGGS against a published cell', () => {
+  it("puts Sydney in SemOps System's own example cell, R8607062707", async () => {
+    // The example in SemopsSystem #114: Sydney at resolution 10, about 160 m across.
+    const { loadSemopsEngine } = await import('./semops-engine')
+    const { Store } = await loadSemopsEngine()
+    const store = new Store()
+    try {
+      store.load('<urn:sydney> <http://www.opengis.net/ont/geosparql#asWKT> "POINT(151.2093 -33.8688)"^^<http://www.opengis.net/ont/geosparql#wktLiteral> .', 'ntriples', null)
+      const [row] = store.query(`${PREFIXES} PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+        SELECT (geof:asDGGS(?w, "https://w3id.org/dggs/auspix"^^xsd:anyURI) AS ?cell) WHERE { <urn:sydney> geo:asWKT ?w }`) as Array<Record<string, { value: string }>>
+      expect(row.cell.value).toBe('<https://w3id.org/dggs/auspix> CELL (R8607062707)')
+    } finally {
+      store.free()
+    }
   })
 })

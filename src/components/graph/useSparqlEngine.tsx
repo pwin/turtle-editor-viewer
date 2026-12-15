@@ -23,11 +23,11 @@ export interface SparqlResult {
  * # What it answers
  *
  * `scripts/course-corpus.mjs` runs the whole SPARQL_Course corpus through it, and should be
- * rerun after an engine upgrade rather than trusted: on SemOps 0.34.2, 132 of the 135
+ * rerun after an engine upgrade rather than trusted: on SemOps 0.35.0, 132 of the 135
  * queries answer, a few milliseconds each, and the other three are the `SERVICE` queries,
  * which need the fetching described below. Among what that covers:
  *
- *   * **GeoSPARQL.** 73 of GeoSPARQL 1.1's 74 `geof:` functions, the topology properties and
+ *   * **GeoSPARQL.** All 74 of GeoSPARQL 1.1's `geof:` functions, the topology properties and
  *     the spatial aggregates; chapter 10 of the course runs here (`geosparql.test.ts`).
  *   * **CONSTRUCT deduplicates.** SPARQL 1.1 16.2 returns *a graph*, and a graph is a set, so
  *     duplicate instantiations of the template collapse.
