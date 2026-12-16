@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { SAMPLE_CONTENT } from '@/store/sample-content'
+import type { RDFQuad } from '@/types'
 import { RDFParser } from './rdf-parser'
 
 // The shape a CONSTRUCT over RDF 1.2 annotations produces: the reifier is a
@@ -134,5 +136,81 @@ describe('RDFParser blank node subjects', () => {
     // A namespace is a prefix; a term's own IRI is not.
     expect(fromJson.prefixes).toEqual({ ex: 'http://ex/' })
     expect(fromJson.subjects).toEqual(['ex:a'])
+  })
+})
+
+describe('The document the app opens with', () => {
+  const REIFIES = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#reifies'
+  const TEV = 'https://semantechs.co.uk/turtle-editor-viewer/#'
+  const read = () => new RDFParser().parseRDF(SAMPLE_CONTENT, 'turtle')
+  const reified = (quads: RDFQuad[]) =>
+    quads.filter((q) => q.predicate.value === REIFIES && q.object.termType === 'Quad')
+
+  it('is RDF 1.2 Turtle about the app, and parses cleanly', async () => {
+    const { quads, error, subjects, labels } = await read()
+    expect(error).toBeUndefined()
+    expect(SAMPLE_CONTENT).toMatch(/^VERSION "1\.2"$/m)
+    expect(quads).toHaveLength(15)
+    expect(subjects[0]).toBe('tev:app')
+    expect(labels?.['tev:app']).toBe('Turtle Editor Viewer')
+  })
+
+  it('annotates a triple it asserts, through a named reifier', async () => {
+    const { quads } = await read()
+    const annotation = reified(quads).find((q) => q.subject.value === `${TEV}inBrowser`)
+    expect(annotation).toBeDefined()
+    const triple = annotation!.object as RDFQuad
+    const asserted = quads.some(
+      (q) =>
+        q.subject.value === triple.subject.value &&
+        q.predicate.value === triple.predicate.value &&
+        q.object.value === triple.object.value,
+    )
+    expect(asserted).toBe(true)
+  })
+
+  it('reifies a triple it does not assert, with a labelled blank node', async () => {
+    const { quads } = await read()
+    const claim = reified(quads).find((q) => q.subject.termType === 'BlankNode')
+    expect(claim?.subject.value).toBe('rumour')
+    const triple = claim!.object as RDFQuad
+    expect(triple.predicate.value).toBe(`${TEV}sendsYourDataTo`)
+    expect(quads.some((q) => q.predicate.value === `${TEV}sendsYourDataTo`)).toBe(false)
+  })
+
+  it('has anonymous blank nodes as well, as subject and as object', async () => {
+    const { quads } = await read()
+    const anonymous = new Set(
+      quads.flatMap((q) => [q.subject, q.object]).filter((t) => t.termType === 'BlankNode' && t.value !== 'rumour').map((t) => t.value),
+    )
+    expect(anonymous.size).toBe(3)
+  })
+})
+
+describe('A dot after VERSION, PREFIX or BASE', () => {
+  const doc = (directive: string) => `${directive}\nPREFIX ex: <http://example.org/>\nex:a ex:p ex:b .\n`
+
+  it.each([
+    ['VERSION "1.2" .', 'VERSION takes no closing dot: remove it, or write @version, which does.'],
+    ['PREFIX p: <http://example.org/p#> .', 'PREFIX takes no closing dot: remove it, or write @prefix, which does.'],
+    ['BASE <http://example.org/> .', 'BASE takes no closing dot: remove it, or write @base, which does.'],
+    ['version "1.2"\n  .', 'VERSION takes no closing dot'],
+  ])('says what is wrong with %j', async (directive, hint) => {
+    const { error, errors } = await new RDFParser().parseRDF(doc(directive), 'turtle')
+    expect(error).toContain(hint)
+    expect(errors?.[0].message).toContain(hint)
+  })
+
+  it('is no error without the dot, and the @ forms keep theirs', async () => {
+    for (const directive of ['VERSION "1.2"', '@version "1.2" .', 'PREFIX p: <http://example.org/p#>', '@base <http://example.org/> .']) {
+      const { error } = await new RDFParser().parseRDF(doc(directive), 'turtle')
+      expect(error, directive).toBeUndefined()
+    }
+  })
+
+  it('leaves other errors as the parser gave them', async () => {
+    const { error } = await new RDFParser().parseRDF('PREFIX ex: <http://example.org/>\nex:a ex:p ex:b . .\n', 'turtle')
+    expect(error).toBeDefined()
+    expect(error).not.toContain('takes no closing dot')
   })
 })

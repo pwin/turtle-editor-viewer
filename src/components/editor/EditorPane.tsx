@@ -1,10 +1,11 @@
-import { useEffect, useRef, Suspense, lazy } from 'react'
+import { useEffect, useRef, useState, Suspense, lazy } from 'react'
 import EditorToolbar from './EditorToolbar'
 import EditorTabs from './EditorTabs'
 import { useAppContext } from '@/store/AppProvider'
 import { useGraphRegeneration } from '@/components/graph/useGraphRegeneration'
 import { SOURCE_TAB_ID } from '@/store/editor-tabs'
 import { RDFParser } from '@/services/rdf-parser'
+import type { ParseError } from '@/services/semops-engine'
 import { GraphGenerator } from '@/services/graph-generator'
 import { FileHandler } from '@/services/file-handler'
 import { SHACL_INFERENCE_MODES, type ShaclInference } from '@/types'
@@ -12,9 +13,14 @@ import './EditorPane.css'
 
 const MonacoEditorComponent = lazy(() => import('./MonacoEditorComponent'))
 
+const NO_ERRORS: ParseError[] = []
+
 function EditorPane() {
   const { state, dispatch } = useAppContext()
   const generateGraph = useGraphRegeneration()
+  // The last parse's errors, with the tab they belong to, so that switching
+  // tabs never underlines one document with another's errors.
+  const [parsed, setParsed] = useState<{ tabId: string; errors: ParseError[] }>()
 
   // Check for URL parameters on mount
   useEffect(() => {
@@ -122,8 +128,10 @@ function EditorPane() {
     }
 
     // 2. Automate diagramming and data population (debounced)
+    const tabId = state.editor.activeTabId
     const timer = setTimeout(async () => {
       if (newLang === 'dot') {
+        setParsed({ tabId, errors: NO_ERRORS })
         dispatch({ type: 'SET_GRAPH_DOT_TEXT', payload: content })
         // Clear RDF subjects if it's DOT? Or keep?
         // dispatch({ type: 'SET_RDF_SUBJECTS', payload: [] })
@@ -131,7 +139,8 @@ function EditorPane() {
         // Parse RDF
         const parser = new RDFParser()
         const result = await parser.parseRDF(content, newLang)
-        
+        setParsed({ tabId, errors: result.errors ?? NO_ERRORS })
+
         if (!result.error) {
           // Update store (subjects/prefixes)
           dispatch({ type: 'SET_RDF_QUADS', payload: result.quads })
@@ -203,6 +212,7 @@ function EditorPane() {
             language={state.editor.language}
             theme={state.editor.theme}
             fontSize={state.editor.fontSize}
+            errors={parsed?.tabId === state.editor.activeTabId ? parsed.errors : NO_ERRORS}
           />
         </Suspense>
       </div>

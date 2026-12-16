@@ -99,8 +99,9 @@ export class RDFParser {
     if (result.errors.length > 0) {
       // Every caller treats a document with an error as one not to act on, so
       // the error is reported whole; the quads that did parse come with it.
-      parsed.error = describeErrors(result.errors, content, syntax)
-      parsed.errors = result.errors
+      const errors = explainErrors(result.errors, content)
+      parsed.error = describeErrors(errors, content, syntax)
+      parsed.errors = errors
     }
     return parsed
   }
@@ -239,6 +240,44 @@ function describeErrors(errors: ParseError[], content: string, syntax: string): 
     )
   }
   return `Parse error: ${first.message}${more}`
+}
+
+/**
+ * The errors, each with a hint added where the parser's own message does not say
+ * what went wrong.
+ *
+ * The one case so far: a dot after `VERSION`, `PREFIX` or `BASE`. Written
+ * without `@` they take no closing dot, and RDF 1.2 Turtle refuses it, but the
+ * parser reports only the dot (". is not a valid subject or graph name"), and
+ * the `@prefix ... .` lines most documents start with make it an easy slip.
+ */
+export function explainErrors(errors: ParseError[], content: string): ParseError[] {
+  const lines = content.split(/\r?\n/)
+  return errors.map((error) => {
+    const directive = dotAfterDirective(error, lines)
+    if (!directive) return error
+    const message =
+      `${error.message}. ${directive} takes no closing dot: remove it, ` +
+      `or write @${directive.toLowerCase()}, which does.`
+    return { ...error, message }
+  })
+}
+
+/** The directive a stray dot closes, when the error is that dot. */
+function dotAfterDirective(error: ParseError, lines: string[]): string | undefined {
+  // Only while the parser's message is the bare one: if it learns to say this
+  // itself, the hint would only repeat it.
+  if (!/is not a valid subject or graph name/.test(error.message)) return undefined
+  if (lines[error.line]?.[error.column] !== '.') return undefined
+  // What came before the dot, skipping blank lines and comments: the dot can
+  // sit on a line of its own.
+  const before = [lines[error.line].slice(0, error.column), ...lines.slice(0, error.line).reverse()]
+  for (const line of before) {
+    const text = line.trim()
+    if (text === '' || text.startsWith('#')) continue
+    return /^(VERSION|PREFIX|BASE)\b/i.exec(text)?.[1].toUpperCase()
+  }
+  return undefined
 }
 
 /** The first context a JSON-LD document names by URL, for the message that says it was not fetched. */

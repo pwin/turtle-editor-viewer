@@ -86,6 +86,7 @@
             <li><strong>Graph and SPARQL pane</strong> (right): the diagram at the top, the SPARQL &amp; SHACL panel underneath. Drag the bar between those two to give one more room.</li>
         </ul>
         <p>The editor pane has a row of tabs along the top: the document you start with, plus any query results or extra files you open. More on that in a moment.</p>
+        <p>The document you start with is a short example in RDF 1.2 Turtle, and it describes this app. It has the <code>VERSION</code> line and blank nodes. It also has an annotation on a triple it asserts, and a triple it reifies without asserting: a claim that the app sends your data to a server, which a review in the same document marks as false. Change it, or replace it with your own; the diagram follows.</p>
 
         <h2>2. Working with Data (Editor Pane)</h2>
 
@@ -98,6 +99,7 @@
         </ol>
         <p>You can also put the URL straight into the page address so a link opens ready-loaded; see <a href="#url-parameters">URL parameters</a> at the end.</p>
         <p>The editor works out the format from the content as you type, so you don't usually need to tell it. If it guesses wrong, the <strong>Language</strong> dropdown sets it by hand.</p>
+        <p>If the editor can't read part of what you've written, it underlines the place in red a moment after you stop typing. Hover over the underline for the reason. Until the document reads cleanly again, the subject list and the diagram stay as they were the last time it did.</p>
         <p>A document that uses <strong>relative IRIs</strong> (<code>&lt;hasChild&gt;</code> rather than <code>&lt;http://example.org/hasChild&gt;</code>, or a relative <code>@id</code> in JSON-LD) has them resolved against <code>http://example.org/</code>, in every syntax. An editor pane has no address of its own to offer, and the query and validation engines reject an entire graph that contains an IRI with no scheme, so resolving them keeps one such term from costing every query over the document.</p>
 
         <h3>Tabs</h3>
@@ -269,11 +271,11 @@ QuadPattern(?shop bs:inSettlement ?s)         0 rows    0 ms
         </ul>
 
         <h2 id="rdf-1-2">6. RDF 1.2 and SPARQL 1.2</h2>
-        <p>The parser, the query engine, the reasoner and the SHACL engine are all SemOps System 0.34, and all speak the 1.2 versions of the standards. The app has been checked against each feature below. Here's what you can rely on, and what to watch for.</p>
+        <p>The parser, the query engine, the reasoner and the SHACL engine are all SemOps System 0.35, and all speak the 1.2 versions of the standards. The app has been checked against each feature below. Here's what you can rely on, and what to watch for.</p>
 
         <h3>What works</h3>
         <ul>
-            <li><strong>Turtle 1.2 input</strong>: the <code>VERSION "1.2"</code> line; triple terms <code>&lt;&lt;( s p o )&gt;&gt;</code>, nested ones included; annotations <code>{| … |}</code>; reifiers, whether written <code>~ :r</code>, <code>&lt;&lt; s p o &gt;&gt;</code> or <code>&lt;&lt; s p o ~ :r &gt;&gt;</code>; literals with a text direction such as <code>"مرحبا"@ar--rtl</code>; and <code>rdf:JSON</code> literals.</li>
+            <li><strong>Turtle 1.2 input</strong>: the <code>VERSION "1.2"</code> line, which ends without a dot (<code>@version "1.2" .</code> is the form that takes one, as <code>@prefix</code> does); triple terms <code>&lt;&lt;( s p o )&gt;&gt;</code>, nested ones included; annotations <code>{| … |}</code>; reifiers, whether written <code>~ :r</code>, <code>&lt;&lt; s p o &gt;&gt;</code> or <code>&lt;&lt; s p o ~ :r &gt;&gt;</code>; literals with a text direction such as <code>"مرحبا"@ar--rtl</code>; and <code>rdf:JSON</code> literals.</li>
             <li><strong>RDF/XML 1.2 input</strong>: a triple term written as <code>rdf:parseType="Triple"</code>, and an <code>its:dir</code> direction.</li>
             <li><strong>JSON-LD input</strong>: <code>@direction</code> on a value is read and kept.</li>
             <li><strong>To JSON-LD</strong> writes a literal's text direction as <code>@direction</code>.</li>
