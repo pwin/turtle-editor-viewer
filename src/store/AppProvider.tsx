@@ -9,25 +9,7 @@ import {
   updateActiveTab,
   type OpenTabPayload,
 } from './editor-tabs'
-
-const SAMPLE_CONTENT = `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>.
-@prefix contact: <http://www.w3.org/2000/10/swap/pim/contact#>.
-@prefix dc: <http://purl.org/dc/elements/1.1/#>.
-@prefix exterms: <http://www.example.org/terms/>.
-
-<http://www.w3.org/People/EM/contact#me>
-    rdf:type contact:Person;
-    contact:fullName "Eric Miller";
-    contact:mailbox <mailto:em@w3.org>;
-    contact:personalTitle "Dr." ;
-    contact:eg <http://www.w3.org/TR/rdf-syntax-grammar> .
-
-<http://www.w3.org/TR/rdf-syntax-grammar>
-    dc:title "RDF/XML Syntax Specification (Revised)";
-    exterms:editor [
-        exterms:fullName "Dave Beckett";
-        exterms:homePage <http://purl.org/net/dajobe/>
-    ].`
+import { SAMPLE_CONTENT } from './sample-content'
 
 // Initial state
 const initialState: AppState = {

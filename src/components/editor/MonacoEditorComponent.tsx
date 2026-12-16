@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import Editor, { loader, useMonaco, OnChange, OnMount } from '@monaco-editor/react'
 import type { EditorLanguage, EditorTheme } from '@/types'
+import type { ParseError } from '@/services/semops-engine'
 
 // Serve Monaco from our own origin rather than @monaco-editor/react's default
 // jsdelivr CDN. Resolved against document.baseURI so it keeps working when the
@@ -19,11 +20,40 @@ interface MonacoEditorComponentProps {
    * between them keeps separate undo history, cursor and scroll position.
    */
   path?: string
+  /**
+   * The syntax errors in this document, underlined where they are. Without
+   * them an error only showed when something else (Generate, a conversion)
+   * read the document, and then only as a line and column in a message.
+   */
+  errors?: ParseError[]
 }
 
-function MonacoEditorComponent({ value, onChange, language, theme, fontSize, path }: MonacoEditorComponentProps) {
+/** Where the parser starts its message with the position, which the underline already shows. */
+const POSITION = /^Parser error at [^:]*: /
+
+function MonacoEditorComponent({ value, onChange, language, theme, fontSize, path, errors }: MonacoEditorComponentProps) {
   const monaco = useMonaco()
-  
+
+  useEffect(() => {
+    // @monaco-editor/react names each model by its `path`.
+    const model = monaco && path ? monaco.editor.getModel(monaco.Uri.parse(path)) : null
+    if (!monaco || !model) return
+    monaco.editor.setModelMarkers(
+      model,
+      'rdf-parser',
+      (errors ?? []).map((e) => ({
+        severity: monaco.MarkerSeverity.Error,
+        message: e.message.replace(POSITION, ''),
+        // The parser counts from zero; Monaco from one.
+        startLineNumber: e.line + 1,
+        startColumn: e.column + 1,
+        endLineNumber: e.endLine + 1,
+        // At least one character, or there is nothing to underline.
+        endColumn: e.endLine === e.line ? Math.max(e.endColumn, e.column + 1) + 1 : e.endColumn + 1,
+      })),
+    )
+  }, [monaco, path, errors])
+
   // Map internal languages to Monaco languages
   const getMonacoLanguage = (lang: EditorLanguage): string => {
     switch (lang) {
@@ -80,8 +110,10 @@ function MonacoEditorComponent({ value, onChange, language, theme, fontSize, pat
             root: [
               [/(?:@)prefix/, 'keyword'],
               [/(?:@)base/, 'keyword'],
+              [/(?:@)version/, 'keyword'],
               [/PREFIX/i, 'keyword'],
               [/BASE/i, 'keyword'],
+              [/VERSION/i, 'keyword'],
               [/true|false/, 'keyword'],
               [/\sa\s/, 'keyword'],
               [/<[^>]*>/, 'string.link'],
@@ -115,6 +147,8 @@ function MonacoEditorComponent({ value, onChange, language, theme, fontSize, pat
               { label: 'owl', kind: monaco.languages.CompletionItemKind.Module, insertText: 'owl:', detail: 'http://www.w3.org/2002/07/owl#', range },
               { label: 'xsd', kind: monaco.languages.CompletionItemKind.Module, insertText: 'xsd:', detail: 'http://www.w3.org/2001/XMLSchema#', range },
               { label: '@prefix', kind: monaco.languages.CompletionItemKind.Keyword, insertText: '@prefix ${1:prefix}: <${2:uri}> .', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, range },
+              // No dot: VERSION written without @ takes none.
+              { label: 'VERSION', kind: monaco.languages.CompletionItemKind.Keyword, insertText: 'VERSION "1.2"', detail: 'RDF 1.2 Turtle', range },
               { label: 'a', kind: monaco.languages.CompletionItemKind.Keyword, insertText: 'a ', detail: 'rdf:type', range }
             ]
             const content = model.getValue()
@@ -168,7 +202,7 @@ function MonacoEditorComponent({ value, onChange, language, theme, fontSize, pat
           tokenizer: {
             root: [
               [/[?|$][\w]+/, 'variable'],
-              [/(?:@)prefix|PREFIX|BASE|SELECT|DISTINCT|REDUCED|CONSTRUCT|DESCRIBE|ASK|FROM|NAMED|WHERE|ORDER|BY|ASC|DESC|LIMIT|OFFSET|VALUES|BIND|UNION|OPTIONAL|FILTER|GRAPH|MINUS|SERVICE|LOAD|CLEAR|DROP|CREATE|ADD|MOVE|COPY|INSERT|DELETE|DATA|WITH|TO|USING/, 'keyword'],
+              [/(?:@)prefix|PREFIX|BASE|VERSION|SELECT|DISTINCT|REDUCED|CONSTRUCT|DESCRIBE|ASK|FROM|NAMED|WHERE|ORDER|BY|ASC|DESC|LIMIT|OFFSET|VALUES|BIND|UNION|OPTIONAL|FILTER|GRAPH|MINUS|SERVICE|LOAD|CLEAR|DROP|CREATE|ADD|MOVE|COPY|INSERT|DELETE|DATA|WITH|TO|USING/, 'keyword'],
               [/a/, 'keyword'],
               [/true|false/, 'keyword'],
               [/<[^>]*>/, 'string.link'],
@@ -220,6 +254,9 @@ function MonacoEditorComponent({ value, onChange, language, theme, fontSize, pat
           fontSize: fontSize,
           wordWrap: 'off',
           automaticLayout: true,
+          // Lets an error's hover spill out of the editor rather than be cut
+          // off by it, as it was on the first lines.
+          fixedOverflowWidgets: true,
         }}
       />
     </div>

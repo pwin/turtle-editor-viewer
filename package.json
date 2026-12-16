@@ -1,6 +1,6 @@
 {
   "name": "turtle-editor-viewer",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "type": "module",
   "description": "A modern React + TypeScript RDF/Turtle editor and visualizer",
   "scripts": {
@@ -21,7 +21,7 @@
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
     "file-saver": "^2.0.5",
-    "monaco-editor": "^0.57.0",
+    "monaco-editor": "^0.58.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "semops-wasm": "^0.35.0",

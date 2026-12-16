@@ -14,6 +14,8 @@ The window is split into two panes, and you can drag the bar between them to cha
 
 The editor pane has a row of tabs along the top: the document you start with, plus any query results or extra files you open. More on that in a moment.
 
+The document you start with is a short example in RDF 1.2 Turtle, and it describes this app. It has the `VERSION` line and blank nodes. It also has an annotation on a triple it asserts, and a triple it reifies without asserting: a claim that the app sends your data to a server, which a review in the same document marks as false. Change it, or replace it with your own; the diagram follows.
+
 ## 2. Working with Data (Editor Pane)
 
 ### Getting data in
@@ -26,6 +28,8 @@ Three ways, take your pick:
 You can also put the URL straight into the page address so a link opens ready-loaded; see [URL parameters](#url-parameters) at the end.
 
 The editor works out the format from the content as you type, so you don't usually need to tell it. If it guesses wrong, the **Language** dropdown sets it by hand.
+
+If the editor can't read part of what you've written, it underlines the place in red a moment after you stop typing. Hover over the underline for the reason. Until the document reads cleanly again, the subject list and the diagram stay as they were the last time it did.
 
 A document that uses **relative IRIs** (`<hasChild>` rather than `<http://example.org/hasChild>`, or a relative `@id` in JSON-LD) has them resolved against `http://example.org/`, in every syntax. An editor pane has no address of its own to offer, and the query and validation engines reject an entire graph that contains an IRI with no scheme, so resolving them keeps one such term from costing every query over the document.
 
@@ -217,10 +221,10 @@ A link can carry the setting: `?dot=<data>&shapes=<shapes>&inference=rules`.
 
 ## 6. RDF 1.2 and SPARQL 1.2
 
-The parser, the query engine, the reasoner and the SHACL engine are all SemOps System 0.34, and all speak the 1.2 versions of the standards. The app has been checked against each feature below. Here's what you can rely on, and what to watch for.
+The parser, the query engine, the reasoner and the SHACL engine are all SemOps System 0.35, and all speak the 1.2 versions of the standards. The app has been checked against each feature below. Here's what you can rely on, and what to watch for.
 
 ### What works
-- **Turtle 1.2 input**: the `VERSION "1.2"` line; triple terms `<<( s p o )>>`, nested ones included; annotations `{| … |}`; reifiers, whether written `~ :r`, `<< s p o >>` or `<< s p o ~ :r >>`; literals with a text direction such as `"مرحبا"@ar--rtl`; and `rdf:JSON` literals.
+- **Turtle 1.2 input**: the `VERSION "1.2"` line, which ends without a dot (`@version "1.2" .` is the form that takes one, as `@prefix` does); triple terms `<<( s p o )>>`, nested ones included; annotations `{| … |}`; reifiers, whether written `~ :r`, `<< s p o >>` or `<< s p o ~ :r >>`; literals with a text direction such as `"مرحبا"@ar--rtl`; and `rdf:JSON` literals.
 - **RDF/XML 1.2 input**: a triple term written as `rdf:parseType="Triple"`, and an `its:dir` direction.
 - **JSON-LD input**: `@direction` on a value is read and kept.
 - **To JSON-LD** writes a literal's text direction as `@direction`.
