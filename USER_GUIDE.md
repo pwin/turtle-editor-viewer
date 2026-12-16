@@ -122,7 +122,7 @@ The engine (HOLOS, from [SemOps System](https://github.com/pwin/SemopsSystem)) s
 - `ASK`: yes or no.
 - `CONSTRUCT` and `DESCRIBE`: a graph, which can go straight into a new tab.
 - RDF 1.2 in queries: annotation blocks `{| |}` in patterns, triple terms `<<( )>>`, and `rdf:reifies`, all match what's in your data. Literals with a text direction (`"مرحبا"@ar--rtl`) keep it.
-- GeoSPARQL 1.1: 73 of its 74 `geof:` functions (distances, areas and lengths, the topological relations, buffers and hulls, the spatial aggregates such as `geof:aggUnion`), the topology properties such as `?a geo:sfWithin ?b`, and geometries written as WKT, GeoJSON, GML or KML. WKT in CRS84, EPSG:4326, the British National Grid (EPSG:27700), Web Mercator and the UTM zones is converted before it's compared.
+- GeoSPARQL 1.1: all 74 of its `geof:` functions (distances, areas and lengths, the topological relations, buffers and hulls, the spatial aggregates such as `geof:aggUnion`, and `geof:asDGGS`, which gives a geometry's cells in the AusPIX discrete global grid), the topology properties such as `?a geo:sfWithin ?b`, and geometries written as WKT, GeoJSON, GML or KML. WKT in CRS84, EPSG:4326, the British National Grid (EPSG:27700), Web Mercator and the UTM zones is converted before it's compared.
 
 ### Reading the results
 `SELECT` answers appear as a table. Language-tagged text shows its tag (`hello@en`, or `مرحبا@ar--rtl` when it has a direction) and a triple term is written out as `<<( s p o )>>`.
@@ -294,4 +294,4 @@ Data can't run code, either. Everything that comes from a file, IRIs, labels, li
 - **Nothing here is a substitute for your own review.** The source is public; the checks described are the ones that have been done, and the [SECURITY.md](SECURITY.md) file in the repository says how to repeat them.
 
 ---
-*Turtle Editor Viewer v2.6.2*
+*Turtle Editor Viewer v2.7.0*
