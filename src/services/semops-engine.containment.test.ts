@@ -72,6 +72,11 @@ const NODE_WASM = pkg('semops-wasm-node', 'semops_wasm_bg.wasm')
  *   the page's own objects, as reading a getter already was.
  *
  * Both are JSON functions on values already in hand, and touch nothing outside them.
+ *
+ * Added in 0.36.0, reviewed against its glue:
+ *
+ * - `__wbindgen_is_string`: `typeof value === 'string'`, one more of wasm-bindgen's type
+ *   tests on a value the page passed, beside `is_null`, `is_object` and the rest.
  */
 const REVIEWED_IMPORTS = new Set([
   'Error',
@@ -112,6 +117,8 @@ const REVIEWED_IMPORTS = new Set([
   // 0.34.1: quads and rows cross as one JSON text.
   'parse',
   'stringify',
+  // 0.36.0: a type test.
+  '__wbindgen_is_string',
 ])
 
 /** `__wbg_now_aa4ccb83129e9e55` to `now`; `__wbindgen_generic_0000000000000001` to `__wbindgen_generic`. */
