@@ -23,7 +23,7 @@ export interface SparqlResult {
  * # What it answers
  *
  * `scripts/course-corpus.mjs` runs the whole SPARQL_Course corpus through it, and should be
- * rerun after an engine upgrade rather than trusted: on SemOps 0.35.0, 132 of the 135
+ * rerun after an engine upgrade rather than trusted: on SemOps 0.36.0, 132 of the 135
  * queries answer, a few milliseconds each, and the other three are the `SERVICE` queries,
  * which need the fetching described below. Among what that covers:
  *

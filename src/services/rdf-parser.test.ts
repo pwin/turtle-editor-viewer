@@ -191,9 +191,11 @@ describe('A dot after VERSION, PREFIX or BASE', () => {
   const doc = (directive: string) => `${directive}\nPREFIX ex: <http://example.org/>\nex:a ex:p ex:b .\n`
 
   it.each([
-    ['VERSION "1.2" .', 'VERSION takes no closing dot: remove it, or write @version, which does.'],
-    ['PREFIX p: <http://example.org/p#> .', 'PREFIX takes no closing dot: remove it, or write @prefix, which does.'],
-    ['BASE <http://example.org/> .', 'BASE takes no closing dot: remove it, or write @base, which does.'],
+    // The engine says so itself from SemOps 0.36.0 (SemopsSystem#120), and the editor's own
+    // hint, written for the bare "not a valid subject" it gave before, stands aside.
+    ['VERSION "1.2" .', 'VERSION takes no closing dot; @version "1.2" . is the form that has one'],
+    ['PREFIX p: <http://example.org/p#> .', 'PREFIX takes no closing dot; @prefix ex: <...> . is the form that has one'],
+    ['BASE <http://example.org/> .', 'BASE takes no closing dot; @base <...> . is the form that has one'],
     ['version "1.2"\n  .', 'VERSION takes no closing dot'],
   ])('says what is wrong with %j', async (directive, hint) => {
     const { error, errors } = await new RDFParser().parseRDF(doc(directive), 'turtle')

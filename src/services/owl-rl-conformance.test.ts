@@ -29,13 +29,13 @@ const OBJECT_PROPERTY_TYPES = ['ObjectProperty', 'TransitiveProperty', 'Symmetri
   'ReflexiveProperty', 'IrreflexiveProperty', 'InverseFunctionalProperty'].map((t) => OWL + t)
 
 /**
- * SemOps misses these, so they are expected to fail until it does. The rules that make two
- * literals the same (prp-fp, cls-maxc2 on a data property) never meet dt-diff, so two
- * different values for a functional data property, or more values than a data property's
- * maximum cardinality allows, are not reported; and an ill-typed literal is not either
- * (dt-not-type). When one starts to pass, remove it from this list.
+ * Cases SemOps gets wrong, expected to fail until it does; when one starts to pass, remove it
+ * from this list. None at present. The last three (prp-fp-data, cls-maxc-data, dt-not-type:
+ * two values for a functional data property, more values than a data property's maximum
+ * cardinality allows, an ill-typed literal) pass from SemOps 0.36.0, which compares literals
+ * by value instead of concluding sameAs between them (SemopsSystem#118).
  */
-const KNOWN_GAPS = new Set(['prp-fp-data', 'cls-maxc-data', 'dt-not-type'])
+const KNOWN_GAPS = new Set<string>([])
 
 interface Reference { inconsistent: boolean; T?: string[]; P?: string[]; S?: string[] }
 interface Case { rl: boolean; ttl: string; reference: Reference }
