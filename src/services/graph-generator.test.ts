@@ -35,6 +35,7 @@ const OPTIONS: GraphOptions = {
   showNodeLabels: true,
   showPredicateLabels: true,
   linkTripleTerms: false,
+  literalsInNode: false,
 }
 
 function render(ttl: string, options: Partial<GraphOptions> = {}) {
@@ -498,5 +499,50 @@ describe('no script can reach the diagram from the data', () => {
     expect(structure(dotText)).not.toContain('alert(')
     // The literal is still drawn, quotes escaped, as a single node id.
     expect(dotText).toContain('"y\\", fontcolor=red, URL=\\"javascript:alert(2)"')
+  })
+})
+
+// #15: a node's literal values inside its box instead of a bubble each.
+describe('values in nodes', () => {
+  const PERSON = `ex:ada a ex:Person ; rdfs:label "Ada" ; ex:born "1815-12-10" ; ex:name "Ada Lovelace"@en ; ex:knows ex:charles .`
+
+  it('writes the values as rows of the subject\'s box, with no literal nodes or edges', () => {
+    const { dotText, error } = render(PERSON, { literalsInNode: true, showNodeLabels: false })
+    expect(error).toBeUndefined()
+    expect(dotText).toContain('"ex:ada" [shape="plain",label=<<TABLE')
+    expect(dotText).toContain('<FONT COLOR="blue">1815-12-10</FONT>')
+    expect(dotText).toContain('<FONT COLOR="blue">Ada Lovelace@en</FONT>')
+    expect(dotText).not.toContain('"ex:ada" -> "1815-12-10"')
+    expect(dotText).toContain('"ex:ada" -> "ex:charles"')
+    expect(dotText).toContain('"ex:ada" -> "ex:Person"')
+  })
+
+  it('names the box by its label, as Node Labels does, and names the properties too', () => {
+    const { dotText } = render(PERSON, { literalsInNode: true, showNodeLabels: true, showPredicateLabels: false })
+    expect(dotText).toContain('<TD COLSPAN="2"><B>Ada</B></TD>')
+    expect(dotText).toContain('<FONT COLOR="#6c757d">ex:born</FONT>')
+  })
+
+  it('draws a subject whose properties are all values, which has no edge to bring it in', () => {
+    const { dotText } = render(`ex:solo rdfs:label "Solo" .`, { literalsInNode: true, showNodeLabels: false })
+    expect(dotText).toContain('"ex:solo" [shape="plain",label=<<TABLE')
+  })
+
+  it('leaves hidden annotations out of the box as well as the diagram', () => {
+    const { dotText } = render(PERSON, { literalsInNode: true, hideAnnotations: true, showNodeLabels: false })
+    expect(dotText).not.toContain('>Ada</FONT>')
+    expect(dotText).toContain('1815-12-10')
+  })
+
+  it('shows markup in a value as text, never as a Graphviz tag', () => {
+    const { dotText } = render(`ex:x ex:note "<IMG SRC='x'/> & \\"q\\"" .`, { literalsInNode: true, showNodeLabels: false })
+    expect(dotText).toContain('&lt;IMG SRC=\'x\'/&gt; &amp; &quot;q&quot;')
+    expect(dotText).not.toContain('<IMG')
+  })
+
+  it('is off by default: each value is still a node of its own', () => {
+    const { dotText } = render(PERSON)
+    expect(dotText).toContain('"ex:ada" -> "1815-12-10"')
+    expect(dotText).not.toContain('<TABLE')
   })
 })

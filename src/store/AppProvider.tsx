@@ -40,6 +40,7 @@ const initialState: AppState = {
       showNodeLabels: true,
       showPredicateLabels: true,
       linkTripleTerms: false,
+      literalsInNode: false,
     },
     isGenerating: false,
     error: null,
