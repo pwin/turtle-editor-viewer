@@ -105,6 +105,8 @@ export interface GraphOptions {
   showPredicateLabels: boolean
   /** Draw dashed links from each triple-term node to the subject and object it mentions. */
   linkTripleTerms: boolean
+  /** Write each node's literal values inside its box, as rows, instead of as nodes of their own. */
+  literalsInNode: boolean
 }
 
 export interface GraphState {

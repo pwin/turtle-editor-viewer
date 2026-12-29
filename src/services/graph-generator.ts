@@ -27,6 +27,11 @@ export class GraphGenerator {
   private nodesInDiagram: Set<string> = new Set()
   /** Triple terms drawn as nodes, by id, for the optional link-back pass. */
   private tripleTerms: Map<string, RDFTerm> = new Map()
+  /**
+   * Node id -> the literal values written inside its box, when values are
+   * drawn in nodes: one row per property and value, in the order the data has them.
+   */
+  private inlineValues: Map<string, { property: string; value: string }[]> = new Map()
 
   /**
    * Generate DOT graph from RDF quads
@@ -48,6 +53,7 @@ export class GraphGenerator {
       this.predicateLabels.clear()
       this.nodesInDiagram.clear()
       this.tripleTerms.clear()
+      this.inlineValues.clear()
 
       if (selectedSubjects.length === 0) {
         return {
@@ -66,6 +72,9 @@ export class GraphGenerator {
       }
       if (options.showPredicateLabels) {
         this.predicateLabels = this.resolvePredicateLabels(relevantQuads, labels)
+      }
+      if (options.literalsInNode) {
+        this.inlineValues = this.collectInlineValues(relevantQuads, options)
       }
 
       // Generate DOT content
@@ -274,8 +283,17 @@ export class GraphGenerator {
           if (options.hideAnnotations && this.isAnnotationProperty(q.predicate.value)) {
             return
           }
+          // A literal value drawn inside its subject's box has no edge of its own.
+          if (this.isInlineValue(q, options)) {
+            return
+          }
           content += this.generateQuadStatement(q, options)
         })
+        // A subject whose properties are all values has no edge to declare it
+        // through, and would be missing from the diagram without this.
+        if (this.inlineValues.has(this.refOf(subjectQuads[0].subject))) {
+          this.declareTerm(subjectQuads[0].subject, options)
+        }
       }
     }
 
@@ -512,6 +530,15 @@ export class GraphGenerator {
       attributes.push(`label="${this.escapeDot(this.wordWrap(display))}"`)
     }
 
+    // With values drawn in nodes, the box becomes a table: the node's name, then a
+    // row per literal value. It replaces the plain label set above.
+    const rows = this.inlineValues.get(ref)
+    if (rows && rows.length > 0) {
+      const kept = attributes.filter(a => !a.startsWith('label='))
+      attributes.length = 0
+      attributes.push(...kept, 'shape="plain"', `label=<${this.valuesTable(display ?? ref, rows, term.termType)}>`)
+    }
+
     // No URL attribute. Node clicks are handled by GraphVisualization, which
     // reads the node's <title> (Graphviz XML-escapes it) and looks the value
     // up. An earlier version put a javascript: URL built from the term's
@@ -524,6 +551,57 @@ export class GraphGenerator {
     }
 
     return ref
+  }
+
+  /**
+   * Whether a quad's object is a literal drawn inside its subject's box rather
+   * than as a node of its own. A list's members stay in the list.
+   */
+  private isInlineValue(quad: RDFQuad, options: GraphOptions): boolean {
+    return (
+      options.literalsInNode === true &&
+      quad.object.termType === 'Literal' &&
+      quad.predicate.value !== 'http://www.w3.org/1999/02/22-rdf-syntax-ns#first'
+    )
+  }
+
+  /** Each subject's literal values, as `isInlineValue` picks them, under the filters in force. */
+  private collectInlineValues(quads: RDFQuad[], options: GraphOptions): Map<string, { property: string; value: string }[]> {
+    const values = new Map<string, { property: string; value: string }[]>()
+    for (const q of quads) {
+      const literal = q.object
+      if (literal.termType !== 'Literal' || !this.isInlineValue(q, options)) continue
+      if (options.hideAnnotations && this.isAnnotationProperty(q.predicate.value)) continue
+      const key = this.refOf(q.subject)
+      const predicateRef = this.shrinkIRI(q.predicate.value)
+      const language = literal.language ? `@${literal.language}` : ''
+      const row = { property: this.predicateLabels.get(predicateRef) ?? predicateRef, value: `${literal.value}${language}` }
+      values.set(key, [...(values.get(key) ?? []), row])
+    }
+    return values
+  }
+
+  /**
+   * A node drawn as a table: its name in bold, then each value with its property.
+   * Everything that comes from the data is escaped for Graphviz's HTML-like
+   * labels, so a literal holding markup is shown as text and never read as a tag.
+   */
+  private valuesTable(name: string, rows: { property: string; value: string }[], termType: string): string {
+    const html = (text: string) =>
+      text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    const lines = (text: string, width: number) =>
+      this.wordWrap(text, width).split('\\l').map(html).join('<BR ALIGN="LEFT"/>')
+    const border = termType === 'BlankNode' ? ' COLOR="orange"' : ''
+    const body = rows
+      .map(r =>
+        `<TR><TD ALIGN="LEFT" VALIGN="TOP"><FONT COLOR="#6c757d">${lines(r.property, 30)}</FONT></TD>` +
+        `<TD ALIGN="LEFT"><FONT COLOR="blue">${lines(r.value, 40)}</FONT></TD></TR>`,
+      )
+      .join('')
+    return (
+      `<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" STYLE="ROUNDED"${border}>` +
+      `<TR><TD COLSPAN="2"><B>${lines(name, 40)}</B></TD></TR>${body}</TABLE>`
+    )
   }
 
   /**

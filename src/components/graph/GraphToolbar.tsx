@@ -323,6 +323,15 @@ function GraphToolbar() {
                 Node Labels
               </label>
 
+              <label title="Write each node's literal values -- names, dates, numbers -- inside its box, as rows, instead of as a bubble each">
+                <input
+                  type="checkbox"
+                  checked={graph.options.literalsInNode}
+                  onChange={handleCheckboxChange('literalsInNode')}
+                />
+                Values in Nodes
+              </label>
+
               <label title="Show rdfs:label / skos:prefLabel on diagram edges instead of the property IRI">
                 <input
                   type="checkbox"

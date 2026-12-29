@@ -83,6 +83,7 @@ The Graph toolbar lets you change how the diagram is laid out and drawn:
 - **Subjects**: makes the nodes clickable, which is how the panel described under [Exploring outwards](#exploring-outwards) opens. On by default; untick it if you would rather click without that happening.
 - **Sort Subjects**: list subjects alphabetically rather than in the order they appear in the file.
 - **Node Labels** and **Property Labels**: use `rdfs:label`/`skos:prefLabel` names in the diagram, for the boxes and for the arrows respectively, the same way **Show labels** does for the subject list. Both are on by default. Turn them off to see the raw IRIs.
+- **Values in Nodes**: writes each node's literal values (names, dates, numbers) inside its box, one row per property, instead of drawing a bubble for each. A resource with many values becomes one readable box, and the arrows left are the links between resources. Off by default. **Hide Annotations** applies inside the box too.
 - **Link Triple Terms**: see the next section.
 - **Raw**: for SVG, show the SVG text itself rather than the picture. Useful if you want to copy it somewhere.
 
