@@ -60,6 +60,8 @@ export interface SemopsEngine {
   parse: typeof glue.parse
   /** Write rdf-js quads in `format`, with `prefixes` where the format has them. */
   serialize: typeof glue.serialize
+  /** A SPARQL query's or update's algebra, written in SSE. */
+  sparqlAlgebra: typeof glue.sparqlAlgebra
 }
 
 /** Where the bytes come from; tests run outside a browser and read the file. */
@@ -86,6 +88,7 @@ export function loadSemopsEngine(): Promise<SemopsEngine> {
       Validator: glue.Validator,
       parse: glue.parse,
       serialize: glue.serialize,
+      sparqlAlgebra: glue.sparqlAlgebra,
     }
   })().catch((error: unknown) => {
     // Leave the next call free to retry rather than caching the failure.

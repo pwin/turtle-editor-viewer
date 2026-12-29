@@ -166,5 +166,14 @@ export function useSparqlEngine() {
     return store.explain(query, undefined);
   }, [storeFor]);
 
-  return { executeQuery, explainQuery, results, error, isExecuting };
+  /**
+   * The query's algebra, in SSE: what it means, read from the text alone. It
+   * needs no data and runs nothing, unlike explainQuery.
+   */
+  const algebraOf = useCallback(async (query: string): Promise<string> => {
+    const { sparqlAlgebra } = await loadSemopsEngine();
+    return sparqlAlgebra(query, undefined);
+  }, []);
+
+  return { executeQuery, explainQuery, algebraOf, results, error, isExecuting };
 }

@@ -436,3 +436,33 @@
 .shacl-anon {
   color: #6c757d;
 }
+
+/* The query's algebra, in SSE: the text in the results pane, the tree in the diagram pane. */
+.algebra-btn {
+  background-color: #6f42c1 !important;
+}
+
+.algebra-btn:hover:not(:disabled) {
+  background-color: #5a32a3 !important;
+}
+
+.sse-text {
+  margin: 0;
+  padding: 10px 12px;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow: auto;
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  color: #212529;
+}
+
+.sse-paren { color: #868e96; }
+.sse-operator { color: #6f42c1; font-weight: 600; }
+.sse-variable { color: #b02a37; }
+.sse-iri { color: #0d6efd; }
+.sse-literal { color: #146c43; }
+.sse-symbol { color: #495057; }

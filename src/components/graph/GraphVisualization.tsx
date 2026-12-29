@@ -23,11 +23,11 @@ function GraphVisualization() {
   const containerRef = useRef<HTMLDivElement>(null)
   const panZoomInstanceRef = useRef<any>(null)
   const { state } = useAppContext()
-  const { graph, queryPlan } = state
-  // A query plan takes the pane while it is showing. Kept separate from the data's
-  // own DOT rather than overwriting it, so clearing the plan brings the data
-  // diagram straight back with nothing to regenerate.
-  const dotText = queryPlan.dotText || graph.dotText
+  const { graph, queryPlan, queryAlgebra } = state
+  // A query plan or a query's algebra takes the pane while it is showing. Kept
+  // separate from the data's own DOT rather than overwriting it, so clearing
+  // either brings the data diagram straight back with nothing to regenerate.
+  const dotText = queryAlgebra.dotText || queryPlan.dotText || graph.dotText
 
   // What the last clicked node is referred to by. Local, because it is a
   // view of the data rather than part of it, and it closes with the panel.

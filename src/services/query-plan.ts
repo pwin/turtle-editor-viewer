@@ -137,7 +137,7 @@ function wrapLines(text: string, width = 44): string[] {
 }
 
 /** A DOT label from parts: each line escaped, then joined by DOT's line break. */
-function dotLabel(parts: string[]): string {
+export function dotLabel(parts: string[]): string {
   return parts
     .filter(Boolean)
     .flatMap(part => wrapLines(part))
