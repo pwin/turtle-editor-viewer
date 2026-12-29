@@ -9,4 +9,5 @@ declare module 'semops-wasm/semops_wasm_bg.js' {
   export const Report: typeof import('semops-wasm').Report;
   export const parse: typeof import('semops-wasm').parse;
   export const serialize: typeof import('semops-wasm').serialize;
+  export const sparqlAlgebra: typeof import('semops-wasm').sparqlAlgebra;
 }

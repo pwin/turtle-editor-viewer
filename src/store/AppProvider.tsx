@@ -71,6 +71,11 @@ const initialState: AppState = {
     isExplaining: false,
     error: undefined,
   },
+  queryAlgebra: {
+    sse: '',
+    dotText: '',
+    error: undefined,
+  },
 }
 
 // Action types
@@ -107,6 +112,8 @@ type AppAction =
   | { type: 'SET_QUERY_PLAN'; payload: { plan: QueryPlan; dotText: string } | undefined }
   | { type: 'SET_QUERY_PLAN_EXPLAINING'; payload: boolean }
   | { type: 'SET_QUERY_PLAN_ERROR'; payload: string | undefined }
+  | { type: 'SET_QUERY_ALGEBRA'; payload: { sse: string; dotText: string } | undefined }
+  | { type: 'SET_QUERY_ALGEBRA_ERROR'; payload: string | undefined }
   | { type: 'RESET_APP' }
 
 // Reducer
@@ -194,11 +201,26 @@ export function appReducer(state: AppState, action: AppAction): AppState {
           dotText: action.payload?.dotText ?? '',
           error: action.payload ? undefined : state.queryPlan.error,
         },
+        // One diagram of the query at a time: a plan replaces an algebra shown before it.
+        queryAlgebra: action.payload ? { sse: '', dotText: '', error: undefined } : state.queryAlgebra,
       }
     case 'SET_QUERY_PLAN_EXPLAINING':
       return { ...state, queryPlan: { ...state.queryPlan, isExplaining: action.payload } }
     case 'SET_QUERY_PLAN_ERROR':
       return { ...state, queryPlan: { ...state.queryPlan, error: action.payload } }
+    case 'SET_QUERY_ALGEBRA':
+      return {
+        ...state,
+        queryAlgebra: {
+          sse: action.payload?.sse ?? '',
+          dotText: action.payload?.dotText ?? '',
+          error: action.payload ? undefined : state.queryAlgebra.error,
+        },
+        // And an algebra replaces a plan.
+        queryPlan: action.payload ? { ...state.queryPlan, plan: undefined, dotText: '', error: undefined } : state.queryPlan,
+      }
+    case 'SET_QUERY_ALGEBRA_ERROR':
+      return { ...state, queryAlgebra: { ...state.queryAlgebra, error: action.payload } }
     case 'RESET_APP':
       return initialState
     default:

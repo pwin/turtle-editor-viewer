@@ -11,6 +11,14 @@ import {
   isCollapsePoint,
   parseQueryPlan,
 } from '@/services/query-plan';
+import {
+  algebraTree,
+  formatSse,
+  generateAlgebraDot,
+  highlightSse,
+  parseSse,
+  queryPrefixes,
+} from '@/services/query-algebra';
 import { SHACL_INFERENCE_MODES, type ShaclInference } from '@/types';
 
 /** What the Inference dropdown offers, and what each choice means. */
@@ -38,7 +46,7 @@ import './SPARQLPanel.css';
 
 function SPARQLPanel() {
   const { state, dispatch } = useAppContext()
-  const { sparql, shacl, editor, queryPlan } = state
+  const { sparql, shacl, editor, queryPlan, queryAlgebra } = state
   const [showResults, setShowResults] = useState(false)
   const [showExportDialog, setShowExportDialog] = useState(false)
   // Set when the last graph result was opened as an editor tab, so the
@@ -98,7 +106,7 @@ function SPARQLPanel() {
     }
   }, [])
 
-  const { executeQuery, explainQuery } = useSparqlEngine();
+  const { executeQuery, explainQuery, algebraOf } = useSparqlEngine();
 
   /**
    * Explain the query: run it, and show the plan the engine measured instead
@@ -132,6 +140,31 @@ function SPARQLPanel() {
       dispatch({ type: 'SET_QUERY_PLAN_ERROR', payload: message })
     } finally {
       dispatch({ type: 'SET_QUERY_PLAN_EXPLAINING', payload: false })
+    }
+  }
+
+  /**
+   * Show the query's algebra: what it means, as SemOps System reads it, drawn in
+   * the diagram pane as a tree of operators, and written out in SSE in the
+   * results pane. It reads the query text alone, so it needs no data and runs
+   * nothing; a query that does not parse says why here.
+   */
+  const handleShowAlgebra = async () => {
+    if (!sparql.query.trim()) return
+    try {
+      dispatch({ type: 'SET_QUERY_ALGEBRA_ERROR', payload: undefined })
+      dispatch({ type: 'SET_SPARQL_ERROR', payload: undefined })
+      dispatch({ type: 'SET_SHACL_REPORT', payload: undefined })
+      const sse = await algebraOf(sparql.query)
+      const tree = algebraTree(parseSse(sse), queryPrefixes(sparql.query))
+      dispatch({
+        type: 'SET_QUERY_ALGEBRA',
+        payload: { sse, dotText: generateAlgebraDot(tree, state.graph.options.layoutDirection) },
+      })
+      setShowResults(true)
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      dispatch({ type: 'SET_QUERY_ALGEBRA_ERROR', payload: message })
     }
   }
 
@@ -299,6 +332,8 @@ function SPARQLPanel() {
     // Dropping the plan restores the data diagram, which was never overwritten.
     dispatch({ type: 'SET_QUERY_PLAN', payload: undefined })
     dispatch({ type: 'SET_QUERY_PLAN_ERROR', payload: undefined })
+    dispatch({ type: 'SET_QUERY_ALGEBRA', payload: undefined })
+    dispatch({ type: 'SET_QUERY_ALGEBRA_ERROR', payload: undefined })
   }
 
   const handleExportQuery = () => {
@@ -522,7 +557,43 @@ function SPARQLPanel() {
     )
   }
 
+  const renderQueryAlgebra = () => {
+    if (!queryAlgebra.sse || !showResults) return null
+    let text = queryAlgebra.sse
+    try {
+      text = formatSse(parseSse(queryAlgebra.sse), queryPrefixes(sparql.query))
+    } catch {
+      // Shown as the engine wrote it, should it ever write something this cannot lay out.
+    }
+    return (
+      <div className="sparql-results-container">
+        <div className="sparql-results">
+          <div className="results-header">
+            <h4>Query algebra · SSE · drawn in the diagram pane</h4>
+            <div className="results-actions">
+              <button
+                onClick={() => void navigator.clipboard?.writeText(queryAlgebra.sse)}
+                title="Copy the algebra as SemOps System writes it, on one line, with full IRIs"
+              >
+                Copy SSE
+              </button>
+              <button onClick={handleClearResults} className="clear-btn">Clear</button>
+            </div>
+          </div>
+          <div className="results-table-container">
+            <pre className="sse-text">
+              {highlightSse(text).map((token, i) => (
+                <span key={i} className={`sse-${token.kind}`}>{token.text}</span>
+              ))}
+            </pre>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const renderResults = () => {
+    if (queryAlgebra.sse) return renderQueryAlgebra()
     if (queryPlan.plan) return renderQueryPlan()
     if (shacl.report) return renderShaclReport()
     if (!sparql.results || !showResults) return null
@@ -627,6 +698,14 @@ function SPARQLPanel() {
           >
             {queryPlan.isExplaining ? 'Explaining…' : 'Explain'}
           </button>
+          <button
+            onClick={handleShowAlgebra}
+            disabled={!sparql.query.trim()}
+            className="algebra-btn"
+            title="Show what the query means, as SemOps System reads it: its algebra, drawn in the diagram pane and written in SSE, the notation Jena introduced. It reads the query alone and runs nothing."
+          >
+            Algebra
+          </button>
           <button onClick={handleClearResults}>
             Clear Results
           </button>
@@ -702,6 +781,11 @@ function SPARQLPanel() {
         {queryPlan.error && (
           <div className="sparql-error">
             <strong>Explain error:</strong> {queryPlan.error}
+          </div>
+        )}
+        {queryAlgebra.error && (
+          <div className="sparql-error">
+            <strong>Algebra error:</strong> {queryAlgebra.error}
           </div>
         )}
         

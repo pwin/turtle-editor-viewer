@@ -31,6 +31,7 @@ function baseState(): AppState {
     sparql: {} as AppState['sparql'],
     shacl: { isValidating: false, inference: 'none' },
     queryPlan: { dotText: '', isExplaining: false },
+    queryAlgebra: { sse: '', dotText: '' },
   }
 }
 

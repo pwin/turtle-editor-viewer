@@ -236,6 +236,14 @@ export interface QueryPlanState {
   error?: string
 }
 
+export interface QueryAlgebraState {
+  /** The query's algebra in SSE, as SemOps System writes it, or '' when none is shown. */
+  sse: string
+  /** The algebra drawn as DOT; shown in the diagram pane in place of the data. */
+  dotText: string
+  error?: string
+}
+
 export interface AppState {
   editor: EditorState
   graph: GraphState
@@ -243,6 +251,7 @@ export interface AppState {
   sparql: SPARQLQuery
   shacl: ShaclState
   queryPlan: QueryPlanState
+  queryAlgebra: QueryAlgebraState
 }
 
 // Component Props

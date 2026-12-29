@@ -169,6 +169,26 @@ Three things to know:
 - **It takes over the diagram pane** while it's showing. **Clear** brings your data diagram straight back; it was never thrown away.
 - **Export plan** saves the whole thing as JSON, which is what to attach when asking someone why a query is slow.
 
+### What does my query mean? (Algebra)
+
+**Algebra**, next to Explain, shows what the query means once its syntax is gone: which patterns are joined, where a `FILTER` applies, what an `OPTIONAL` is a left join of. SemOps System reads the query and writes its algebra in SSE, the notation Jena introduced. The diagram pane draws it as a tree, and the results pane shows the SSE, coloured, with your query's prefixes:
+
+```
+SELECT ?s ?b WHERE { ?s ex:a ?a OPTIONAL { ?s ex:b ?b } FILTER(?a > 1) }
+
+(project
+  (?s ?b)
+  (filter
+    (> ?a 1)
+    (leftjoin (bgp (triple ?s ex:a ?a)) (bgp (triple ?s ex:b ?b)))))
+```
+
+Read it from the inside out: the two patterns, joined so that the second is optional (the diagram labels the sides *required* and *optional*), then the filter over what that join gives, then the two variables kept. That is where the filter really sits: after the optional part, not inside it, which is why moving a `FILTER` into the `OPTIONAL { }` changes the answers.
+
+- **Algebra runs nothing.** It reads the query alone, so it needs no data and answers at once. Explain is the one that runs the query.
+- **It takes over the diagram pane**, as Explain does, and **Clear** brings your data diagram back.
+- **Copy SSE** copies the algebra as SemOps System writes it, on one line with full IRIs, to compare with another engine's or to quote when asking about a query.
+
 ### Things that catch people out
 - **`HAVING` can't see your `AS` names.** In `SELECT ?shop (COUNT(?x) AS ?n) … HAVING (?n > 1)`, `?n` isn't bound yet when `HAVING` runs, so nothing comes back. Repeat the aggregate instead: `HAVING (COUNT(?x) > 1)`. That's how SPARQL is specified, not a quirk of this engine.
 - **A `CONSTRUCT` template holds triples only.** Sub-selects, `OPTIONAL`, `FILTER` and other `{ }` blocks belong in the `WHERE` part. Put one in the template and the parser will complain that it expected `}` and found `{`.
