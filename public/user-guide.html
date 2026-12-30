@@ -159,7 +159,7 @@
 
         <h3>RDF 1.2: triple terms and annotations</h3>
         <p>RDF 1.2 lets a triple be talked <em>about</em>. In Turtle that looks like <code>&lt;&lt;( :shop :founded "1921" )&gt;&gt;</code> when you refer to the triple directly, or <code>:shop :founded "1921" {| :claimedBy :source |}</code> when you attach notes to it as you write it. Under the hood both use <code>rdf:reifies</code> and a triple term.</p>
-        <p>The diagram draws each triple term as its own node, in <strong>dark green</strong>, showing the triple it stands for. Blank nodes look just as they always have.</p>
+        <p>The diagram draws each triple term as its own node, in <strong>dark green</strong>, showing the triple it stands for. Inside it, each term takes the colour its own node would have: resources black, literals blue, blank nodes orange, and the predicate in italics. With <strong>Node Labels</strong> on, a term shown by its label is quoted (<code>“Big Data Platform”</code>), so a label of several words reads as one term, and a literal keeps its straight quotes (<code>"1921"</code>). Blank nodes look just as they always have.</p>
         <p>Tick <strong>Link Triple Terms</strong> and each green node also gets dashed dark-green arrows to the subject and the object it mentions, labelled <code>subject</code> and <code>object</code>, wherever those happen to be in the diagram. They don't affect the layout, so switching them on won't rearrange anything.</p>
 
         <h3>Getting around</h3>
