@@ -255,13 +255,45 @@ describe('RDF 1.2 triple terms in the diagram', () => {
     )
   })
 
-  it('shows labels for the terms inside the triple term', () => {
+  it('shows labels for the terms inside the triple term, quoted, so a label of several words reads as one term (#71)', () => {
     const { dotText } = render(`
       ex:shop rdfs:label "The Shop" .
-      ex:founded rdfs:label "founded" .
+      ex:founded rdfs:label "was founded in" .
       ${DISPUTE}
     `)
-    expect(dotText).toContain('label="<<( The Shop founded \\"1921\\" )>>"')
+    const line = dotText.split('\n').find(l => l.includes('darkgreen') && l.includes('label=<'))!
+    expect(line).toContain('<FONT COLOR="black">“The Shop”</FONT>')
+    expect(line).toContain('<FONT COLOR="black"><I>“was founded in”</I></FONT>')
+    // A literal keeps its straight quotes, so a label never looks like one.
+    expect(line).toContain('<FONT COLOR="blue">&quot;1921&quot;</FONT>')
+  })
+
+  it('draws each term in the colour of its kind of node, with or without labels', () => {
+    const { dotText } = render(`ex:register ex:disputes <<( _:someone ex:founded "1921" )>> .`, {
+      showNodeLabels: false,
+    })
+    const line = dotText.split('\n').find(l => l.includes('darkgreen') && l.includes('label=<'))!
+    expect(line).toContain('<FONT COLOR="darkgreen">&lt;&lt;(</FONT>')
+    expect(line).toMatch(/<FONT COLOR="orange">_:\w+<\/FONT>/)
+    expect(line).toContain('<FONT COLOR="black"><I>ex:founded</I></FONT>')
+    expect(line).toContain('<FONT COLOR="blue">&quot;1921&quot;</FONT>')
+    expect(line).toContain('<FONT COLOR="darkgreen">)&gt;&gt;</FONT>')
+    // Without labels nothing is quoted: a prefixed name has no spaces.
+    expect(line).not.toContain('“')
+  })
+
+  it('escapes markup in a label, and wraps a long statement between its terms', () => {
+    const { dotText } = render(`
+      ex:shop rdfs:label "The <b>Old</b> Shop on the High Street" .
+      ex:founded rdfs:label "was established in the year" .
+      ${DISPUTE}
+    `)
+    const line = dotText.split('\n').find(l => l.includes('darkgreen') && l.includes('label=<'))!
+    expect(line).toContain('&lt;b&gt;Old&lt;/b&gt;')
+    expect(line).not.toContain('<b>')
+    // Each label fits on a line, so each is kept whole and the break falls between them.
+    expect(line).toContain('<FONT COLOR="black">“The &lt;b&gt;Old&lt;/b&gt; Shop on the High Street”</FONT><BR/>')
+    expect(line).toContain('<I>“was established in the year”</I>')
   })
 
   it('keeps the node id free of labels so it is stable', () => {

@@ -7,6 +7,29 @@ export interface DotGenerationResult {
   error?: string
 }
 
+/**
+ * A piece of a triple term's node text, and how it is drawn. Each term inside a
+ * triple term takes the colour its own node has in the diagram, so the text reads
+ * with the same key as the rest of it.
+ */
+interface Run {
+  text: string
+  color: string
+  italic?: boolean
+}
+
+const TRIPLE_TERM_COLOR = 'darkgreen'
+const RESOURCE_COLOR = 'black'
+const LITERAL_COLOR = 'blue'
+const BLANK_NODE_COLOR = 'orange'
+
+/**
+ * A label shown in place of a term inside a triple term is quoted, so a label of
+ * several words reads as one term (pwin/turtle-editor-viewer#71). Typographic
+ * quotes, because a literal there keeps its straight ones.
+ */
+const quoteLabel = (label: string) => `“${label}”`
+
 export class GraphGenerator {
   private prefixes: Record<string, string> = {}
   private declared: Map<any, string> = new Map()
@@ -423,19 +446,89 @@ export class GraphGenerator {
     const label = this.labels[ref]
     if (!label) return ref
     const display = this.predicateLabels.get(ref)
-    return display && display !== label ? `${label} 〈${ref}〉` : label
+    return display && display !== label ? `${quoteLabel(label)} 〈${ref}〉` : quoteLabel(label)
   }
 
   /**
-   * A node's label on one line, for embedding in a triple term. Uses the same
-   * ambiguity decision as the standalone node, but joins the two parts with a
-   * space rather than a line break.
+   * A node's label on one line, for embedding in a triple term, quoted. Uses the
+   * same ambiguity decision as the standalone node, but joins the two parts with
+   * a space rather than a line break.
    */
   private inlineLabel(key: string, fallback: string = key): string {
     const label = this.labels[key]
     if (!label) return fallback
     const display = this.nodeLabels.get(key)
-    return display && display !== label ? `${label} 〈${key}〉` : label
+    return display && display !== label ? `${quoteLabel(label)} 〈${key}〉` : quoteLabel(label)
+  }
+
+  /**
+   * A triple term's node text as runs, each term in the colour of its own kind of
+   * node: resources black, literals blue, blank nodes orange, and the `<<( )>>` of
+   * this triple term and any nested one dark green. The predicate is in italics, so
+   * subject, predicate and object read apart in print and without colour too.
+   */
+  private tripleTermRuns(term: RDFTerm, useLabels: boolean): Run[] {
+    if (term.termType !== 'Quad') return this.termRuns(term, useLabels)
+    return [
+      { text: '<<(', color: TRIPLE_TERM_COLOR },
+      ...this.termRuns(term.subject, useLabels),
+      { text: this.describePredicate(term.predicate, useLabels), color: RESOURCE_COLOR, italic: true },
+      ...this.termRuns(term.object, useLabels),
+      { text: ')>>', color: TRIPLE_TERM_COLOR },
+    ]
+  }
+
+  private termRuns(term: RDFTerm, useLabels: boolean): Run[] {
+    switch (term.termType) {
+      case 'Literal':
+        return [{ text: this.describeTerm(term, useLabels), color: LITERAL_COLOR }]
+      case 'BlankNode':
+        return [{ text: this.describeTerm(term, useLabels), color: BLANK_NODE_COLOR }]
+      case 'Quad':
+        return this.tripleTermRuns(term, useLabels)
+      default:
+        return [{ text: this.describeTerm(term, useLabels), color: RESOURCE_COLOR }]
+    }
+  }
+
+  /**
+   * Runs as a Graphviz HTML-like label, wrapped at `width` characters, each line
+   * centred. A line breaks between terms, and inside one only when the term is
+   * longer than a line, so a label is kept whole where it fits. Everything from the
+   * data is escaped, so a label holding markup is shown as text.
+   */
+  private runsLabel(runs: Run[], width: number = 50): string {
+    const html = (text: string) =>
+      text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    const words = runs.flatMap(r =>
+      r.text.length <= width ? [r] : r.text.split(' ').filter(Boolean).map(text => ({ ...r, text })),
+    )
+    const lines: Run[][] = []
+    let length = 0
+    for (const word of words) {
+      const line = lines[lines.length - 1]
+      if (line && length + 1 + word.text.length <= width) {
+        line.push(word)
+        length += 1 + word.text.length
+      } else {
+        lines.push([word])
+        length = word.text.length
+      }
+    }
+    return lines
+      .map(line => {
+        // Neighbouring words drawn alike become one run, so a label is one span.
+        const merged: Run[] = []
+        for (const word of line) {
+          const last = merged[merged.length - 1]
+          if (last && last.color === word.color && !!last.italic === !!word.italic) last.text += ` ${word.text}`
+          else merged.push({ ...word })
+        }
+        return merged
+          .map(r => `<FONT COLOR="${r.color}">${r.italic ? `<I>${html(r.text)}</I>` : html(r.text)}</FONT>`)
+          .join(' ')
+      })
+      .join('<BR/>')
   }
 
   /**
@@ -509,13 +602,11 @@ export class GraphGenerator {
       // An RDF 1.2 triple term: a statement used as a value, most often the
       // target of rdf:reifies. It is drawn as its own node, coloured apart
       // from resources (default), literals (blue) and blank nodes (orange),
-      // with the statement it stands for as the text.
+      // with the statement it stands for as the text: each term in its own
+      // kind's colour, and a label shown for a term quoted (#71).
       attributes.push('color="darkgreen"')
       attributes.push('fontcolor="darkgreen"')
-      const withLabels = this.describeTerm(term, options.showNodeLabels)
-      if (withLabels !== ref) {
-        attributes.push(`label="${this.escapeDot(this.wordWrap(withLabels))}"`)
-      }
+      attributes.push(`label=<${this.runsLabel(this.tripleTermRuns(term, options.showNodeLabels))}>`)
       this.tripleTerms.set(ref, term)
     }
 
