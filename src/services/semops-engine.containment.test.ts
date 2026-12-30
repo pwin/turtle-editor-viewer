@@ -119,6 +119,12 @@ const REVIEWED_IMPORTS = new Set([
   'stringify',
   // 0.36.0: a type test.
   '__wbindgen_is_string',
+  // 0.38.0: how `serde_wasm_bindgen` reads an options object (`diff`, `repair`,
+  // `prefixAlignment`): `key in object`, `object[key]` and `Array.isArray`. Each is one
+  // line of glue with no side effect.
+  '__wbindgen_in',
+  'get_with_ref_key',
+  'isArray',
 ])
 
 /** `__wbg_now_aa4ccb83129e9e55` to `now`; `__wbindgen_generic_0000000000000001` to `__wbindgen_generic`. */
